@@ -1,6 +1,6 @@
 const cpu = @import("cpu");
 const clock = @import("clock");
-const gpio = @import("gpio");
+const port = @import("port");
 const gpt = @import("gpt");
 const lpm = @import("lpm");
 const nvic = @import("nvic");
@@ -8,10 +8,18 @@ const icu = @import("icu");
 const agt = @import("agt");
 const backup = @import("backup");
 const system_timer = @import("system_timer");
+const sci = @import("sci");
 
 const LED_PIN = 12;
 const LED_PIN_MASK: u16 = 1 << LED_PIN;
 const LED_PORT = 0;
+
+const UART_INSTANCE = sci.sci9;
+const UART_PORT = 1;
+const UART_TX_PIN = 9;
+const UART_RX_PIN = 10;
+const UART_PSEL = 5;
+const UART_BAUD_RATE = 115200;
 
 var timer_interrupt: bool = undefined;
 
@@ -21,7 +29,13 @@ export fn ApplicationInterrupt0Handler() callconv(.c) void {
     icu.icu.ielsr[0].ir = false;
 }
 
-fn clock_init() void {
+export fn ApplicationInterrupt1Handler() callconv(.c) void {
+    const data = sci.sci9.rdr;
+    sci.sci9.tdr = data;
+    icu.icu.ielsr[1].ir = false;
+}
+
+fn initClocks() void {
     cpu.prcr.* = cpu.Prcr{.prc0 = true}; // Enable write access to the clock registers
     // 16 mhz crystal oscillator onboard
     clock.clock.mosccr = clock.ClockStop{.stop = false};
@@ -39,8 +53,8 @@ fn clock_init() void {
     cpu.prcr.* = cpu.Prcr{}; // Disable write access to the clock registers
 }
 
-fn gpt_init() void {
-    lpm.mstpcrd.* = lpm.Mstpcrd{.gpt32 = false};
+fn initGpt() void {
+    lpm.mstpcrd.gpt32 = false;
     timer_interrupt = false;
     gpt.gpt32[0].gtpr = cpu.cpu.pckd_frequency / 10 - 1;
     icu.icu.ielsr[0] = icu.IcuIelsr{.iels = .GPT0_COUNTER_OVERFLOW};
@@ -48,23 +62,40 @@ fn gpt_init() void {
     gpt.gpt32[0].gtcr = gpt.GptCr{.cst = true}; // start timer
 }
 
-fn agt_init() void {
+fn initAgt() void {
     backup.backup.vbtcr1 = 1; // Stop battery power supply switch.
-    lpm.mstpcrd.* = lpm.Mstpcrd{.agt0 = false};
+    lpm.mstpcrd.agt0 = false;
     timer_interrupt = false;
-    agt.agt[0].agt = 32768 / 10 - 1;
+    agt.agt[0].agt = 32768 - 1;
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
     icu.icu.ielsr[0] = icu.IcuIelsr{.iels = .AGT0_INT};
-    nvic.nvic.interrupt_enable(0);
+    nvic.enableInterrupt(0);
     agt.agt[0].agtcr = agt.AgtCr{.tstart = true};
 }
 
+fn initUart() void {
+    lpm.mstpcrb.sci9 = false;
+    port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
+    port.pmisc.pwpr = port.PmiscPwpr{.pfswe = true, .b0wi = false};
+    port.pfs[UART_PORT][UART_TX_PIN] = port.Pfs{.pmr = true, .psel = UART_PSEL}; // TXD
+    port.pfs[UART_PORT][UART_RX_PIN] = port.Pfs{.pmr = true, .psel = UART_PSEL, .pcr = true}; // RXD
+    port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
+    port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = true};
+    sci.sci9.brr = 1; // 115200 baud rate, 8 MHz clock
+    sci.sci9.mddr = 236; // 115200 baud rate, 8 MHz clock
+    sci.sci9.semr = sci.SciSemr{.brme = true};
+    sci.sci9.scr = sci.SciScr{.rie = true, .re = true, .te = true};
+    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .SCI9_RXI};
+    nvic.enableInterrupt(1);
+}
+
 export fn SystemInit() callconv(.c) void {
-    clock_init();
+    initClocks();
     system_timer.delay_init(system_timer.init_div1);
-    gpio.port[LED_PORT].pdr = LED_PIN_MASK;
-    //gpt_init();
-    agt_init();
+    port.port[LED_PORT].setAsOutput(LED_PIN_MASK);
+    //initGpt();
+    initAgt();
+    initUart();
 }
 
 export fn main() callconv(.c) noreturn {
@@ -73,11 +104,12 @@ export fn main() callconv(.c) noreturn {
         asm volatile ("wfi");
         if (!timer_interrupt)
             continue;
+        timer_interrupt = false;
         led_state = !led_state;
         if (led_state) {
-            gpio.port[LED_PORT].posr = LED_PIN_MASK;
+            port.port[LED_PORT].setBits(LED_PIN_MASK);
         } else {
-            gpio.port[LED_PORT].porr = LED_PIN_MASK;
+            port.port[LED_PORT].clearBits(LED_PIN_MASK);
         }
     }
 }

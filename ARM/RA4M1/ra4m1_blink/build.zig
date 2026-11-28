@@ -22,8 +22,8 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const gpio = b.addModule("gpio", .{
-        .root_source_file = b.path("../lib/gpio.zig"),
+    const port = b.addModule("port", .{
+        .root_source_file = b.path("../lib/port.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -64,6 +64,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const sci = b.addModule("sci", .{
+        .root_source_file = b.path("../lib/sci.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const system_timer = b.addModule("system_timer", .{
         .root_source_file = b.path("../../lib/system_timer.zig"),
         .target = target,
@@ -83,20 +89,21 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "icu", .module = icu },
                 .{ .name = "system_timer", .module = system_timer },
                 .{ .name = "cpu", .module = cpu },
-                .{ .name = "gpio", .module = gpio },
+                .{ .name = "port", .module = port },
                 .{ .name = "gpt", .module = gpt },
                 .{ .name = "agt", .module = agt },
                 .{ .name = "backup", .module = backup },
                 .{ .name = "lpm", .module = lpm },
                 .{ .name = "nvic", .module = nvic },
-                .{ .name = "clock", .module = clock }
+                .{ .name = "clock", .module = clock },
+                .{ .name = "sci", .module = sci },
             },
         }),
     });
 
     exe.link_gc_sections = true;
-    exe.link_function_sections = true;
-    exe.link_data_sections = true;
+    exe.function_sections = true;
+    exe.data_sections = true;
     //exe.lto = .full;                     // Whole-program optimization & inlining
 
     exe.root_module.addAssemblyFile(b.path("../startup.S"));

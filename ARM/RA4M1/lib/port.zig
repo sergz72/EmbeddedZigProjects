@@ -1,5 +1,6 @@
 const PORT_BASE: usize = 0x40040000;
 const PFS_BASE: usize = 0x40040800;
+const PMISC_BASE = 0x40040D00;
 
 const Port = extern struct {
     podr: u16,
@@ -10,10 +11,30 @@ const Port = extern struct {
     posr: u16,
     eorr: u16,
     eosr: u16,
-    reserved: [8]u16
+    reserved: [8]u16,
+
+    pub inline fn in (self: *volatile Port) u16 {
+        return self.pidr;
+    }
+
+    pub inline fn out(self: *volatile Port, data: u16) void {
+        self.podr = data;
+    }
+
+    pub inline fn setBits(self: *volatile Port, mask: u16) void {
+        self.posr = mask;
+    }
+
+    pub inline fn clearBits(self: *volatile Port, mask: u16) void {
+        self.porr = mask;
+    }
+
+    pub inline fn setAsOutput(self: *volatile Port, mask: u16) void {
+        self.pdr = mask;
+    }
 };
 
-const Pfs = bitpack struct(u32) {
+pub const Pfs = bitpack struct(u32) {
     podr: bool = false,
     pidr: bool = false,
     pdr: bool = false,
@@ -33,6 +54,19 @@ const Pfs = bitpack struct(u32) {
     psel: u5 = 0,
     reserved5: u3 = 0
 };
+
+pub const PmiscPwpr = bitpack struct(u8) {
+    reserved: u6 = 0,
+    pfswe: bool = false,
+    b0wi: bool = true,
+};
+
+pub const Pmisc = extern struct {
+    reserved0: [3]u8,
+    pwpr: PmiscPwpr,
+};
+
+pub const pmisc: *volatile Pmisc = @ptrFromInt(PMISC_BASE);
 
 pub const port: *volatile [9]Port = @ptrFromInt(PORT_BASE);
 pub const pfs: *volatile [9][16]Pfs = @ptrFromInt(PFS_BASE);
