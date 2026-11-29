@@ -16,8 +16,6 @@ pub const panic = std.debug.no_panic;
 
 const TIMER_INSTANCE = timer.gptm4;
 
-const I2C_TIMEOUT = 10000;
-
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
 var led_status: bool = undefined;
@@ -114,7 +112,7 @@ pub fn getResetCause() []const u8 {
 pub fn i2cScan(channel: usize, address: u10) [2]u8 {
     if (channel != 0)
         return [2]u8{'e', 'c'};
-    board.EEPROM_I2C_INSTANCE.scan(address, I2C_TIMEOUT) catch |err| {
+    board.EEPROM_I2C_INSTANCE.scan(address, board.I2C_TIMEOUT) catch |err| {
         const e: []const u8 = @errorName(err);
         return [2]u8{e[0], e[1]};
     };

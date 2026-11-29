@@ -231,7 +231,7 @@ pub const I2c = extern struct {
         }
     }
 
-    fn sendData(self: *volatile I2c, data: []const u8, timeout: usize) I2cError!void {
+    pub fn sendData(self: *volatile I2c, data: []const u8, timeout: usize) I2cError!void {
         for (data) |d| {
             if (!self.waitEventOrStop(checkTxe, timeout))
                 return I2cError.TimeoutWaitTxe;
@@ -251,10 +251,14 @@ pub const I2c = extern struct {
         }
     }
 
-    pub fn write(self: *volatile I2c, address: u10, data: []const u8, timeout: usize) I2cError!void {
+    pub inline fn stop(self: *volatile I2c) void {
+        self.ctlr1.stop = true;
+    }
+
+    pub fn write(self: *volatile I2c, address: u10, data: []const u8, timeout: usize, stp: bool) I2cError!void {
         try self.sendAddress(address, timeout, true, true);
         try self.sendData(data, timeout);
-        self.ctlr1.stop = true;
+        if (stp) self.ctlr1.stop = true;
     }
 
     pub fn transfer(self: *volatile I2c, address: u10, wdata: []const u8, rdata: []u8, timeout: usize) I2cError!void {

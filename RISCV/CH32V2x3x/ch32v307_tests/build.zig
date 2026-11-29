@@ -271,6 +271,18 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const spi_memory = b.addModule("spi_memory", .{
+        .root_source_file = b.path("../../../common_lib/memory/spi_memory.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const i2c_memory = b.addModule("i2c_memory", .{
+        .root_source_file = b.path("../../../common_lib/memory/i2c_memory.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/YD_CH32V307VCT6.zig"),
         .target = target,
@@ -286,6 +298,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "cpu", .module = cpu },
             .{ .name = "spi", .module = spi },
             .{ .name = "i2c", .module = i2c },
+            .{ .name = "spi_memory", .module = spi_memory },
+            .{ .name = "i2c_memory", .module = i2c_memory },
         }
     });
 
@@ -352,6 +366,28 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const spi_memory_commands = b.addModule("spi_memory_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/spi_memory_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "spi_memory", .module = spi_memory },
+            .{ .name = "utils", .module = utils },
+        }
+    });
+
+    const i2c_memory_commands = b.addModule("i2c_memory_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/i2c_memory_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "i2c_memory", .module = i2c_memory },
+            .{ .name = "utils", .module = utils },
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "ch32v307_tests.elf",
         .root_module = b.createModule(.{
@@ -376,6 +412,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "board", .module = board },
                 .{ .name = "i2c_commands", .module = i2c_commands },
                 .{ .name = "spi_commands", .module = spi_commands },
+                .{ .name = "spi_memory_commands", .module = spi_memory_commands },
+                .{ .name = "i2c_memory_commands", .module = i2c_memory_commands },
             },
         }),
     });

@@ -8,6 +8,8 @@ const rcc = @import("rcc");
 const afio = @import("afio");
 const spi = @import("spi");
 const i2c = @import("i2c");
+const spi_memory = @import("spi_memory");
+const i2c_memory = @import("i2c_memory");
 
 const LED_BLUE_PORT = gpio.gpiob;
 const LED_BLUE_PIN = 4;
@@ -50,6 +52,12 @@ const EEPROM_I2C_SCL_PIN_MASK = 1 << EEPROM_I2C_SCL_PIN;
 //--------------------------
 const EEPROM_I2C_SDA_PIN = 11;
 const EEPROM_I2C_SDA_PIN_MASK = 1 << EEPROM_I2C_SDA_PIN;
+//--------------------------
+pub const I2C_EEPROM_ADDRESS = 0x50;
+pub const I2C_TIMEOUT = 10000;
+
+pub const spi_chip_init: spi_memory.SpiMemoryInit = .{.memory_type = .flash, .address_size = ._3bytes, .spi_transfer = spiFlashTransfer};
+pub const i2c_chip_init: i2c_memory.I2cMemoryInit = .{.address_size = ._2bytes, .write = i2cMemoryWrite, .read = i2cMemoryRead};
 
 var usart_callback: *const fn(u8) void = undefined;
 
@@ -135,4 +143,29 @@ pub inline fn ledRedOn() void {
 
 pub inline fn ledRedOff() void {
     LED_RED_PORT.bcr = LED_RED_PIN_MASK;
+}
+
+pub fn spiFlashTransfer(write_data: []const u8, read_data: ?[]u8, set_cs: bool) bool {
+    flashCsSet(false);
+    FLASH_SPI_INSTANCE.transferPoll8(write_data, read_data);
+    if (set_cs) flashCsSet(true);
+    return true;
+}
+
+pub fn i2cMemoryWrite(address: []const u8, write_data: []const u8) bool {
+    EEPROM_I2C_INSTANCE.write(I2C_EEPROM_ADDRESS, address, I2C_TIMEOUT, false) catch {
+        return false;
+    };
+    EEPROM_I2C_INSTANCE.sendData(write_data, I2C_TIMEOUT) catch {
+        return false;
+    };
+    EEPROM_I2C_INSTANCE.stop();
+    return true;
+}
+
+pub fn i2cMemoryRead(address: []const u8, read_data: []u8) bool {
+    EEPROM_I2C_INSTANCE.transfer(I2C_EEPROM_ADDRESS, address, read_data, I2C_TIMEOUT) catch {
+        return false;
+    };
+    return true;
 }

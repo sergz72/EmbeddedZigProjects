@@ -15,6 +15,8 @@ const system_timer = @import("system_timer");
 const board = @import("board");
 const i2c_commands = @import("i2c_commands");
 const spi_commands = @import("spi_commands");
+const spi_memory_commands = @import("spi_memory_commands");
+const i2c_memory_commands = @import("i2c_memory_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -103,6 +105,8 @@ export fn main() callconv(.c) noreturn {
     rtc_commands.registerCommands(hal.sh) catch { while (true){} };
     i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
     spi_commands.registerCommands(hal.sh, hal.spiSendReceive) catch { while (true){} };
+    spi_memory_commands.registerCommands(hal.sh, &board.spi_chip_init) catch { while (true){} };
+    i2c_memory_commands.registerCommands(hal.sh, &board.i2c_chip_init) catch { while (true){} };
 
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
 
