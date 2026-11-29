@@ -62,14 +62,58 @@ public struct Register
     [XmlElement("fields")] public FieldList? Fields;
 }
 
+record FieldBitRange
+{
+    public uint Msb;
+    public uint Lsb;
+}
+
 public struct Field
 {
     [XmlElement("name")] public string Name;
     [XmlElement("description")] public string Description;
-    [XmlElement("bitOffset")] public uint BitOffset;
-    [XmlElement("bitWidth")] public uint BitWidth;
+    [XmlElement("bitOffset")] public uint? BitOffset;
+    [XmlElement("bitWidth")] public uint? BitWidth;
+    [XmlElement("bitRange")] public string? BitRange;
+    [XmlElement("lsb")] public uint? Lsb;
+    [XmlElement("msb")] public uint? Msb;
     [XmlElement("access")] public string Access;
     [XmlElement("enumeratedValues")] public EnumeratedValuesList? EnumeratedValues;
+
+    FieldBitRange? GetBitRange()
+    {
+        if (BitRange == null) return null;
+        var range = BitRange.Substring(1, BitRange.Length - 2).Split(':');
+        return new FieldBitRange
+        {
+            Msb = uint.Parse(range[0]),
+            Lsb = uint.Parse(range[1])
+        };
+    }
+    
+    public uint GetBitWidth()
+    {
+        if (BitWidth != null)
+            return BitWidth.Value;
+        if (Lsb != null && Msb != null)
+            return Msb.Value - Lsb.Value + 1;
+        var range = GetBitRange();
+        if (range == null)
+            throw new InvalidDataException($"field {Name}: bitWidth or lsb and msb or bitRange must be specified");
+        return range.Msb - range.Lsb + 1;
+    }
+    
+    public uint GetBitOffset()
+    {
+        if (BitOffset != null)
+            return BitOffset.Value;
+        if (Lsb != null)
+            return Lsb.Value;
+        var range = GetBitRange();
+        if (range == null)
+            throw new InvalidDataException($"field {Name}: bitOffset or lsb or bitRange must be specified");
+        return range.Lsb;
+    }
 }
 
 public struct EnumeratedValue

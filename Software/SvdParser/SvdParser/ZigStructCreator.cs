@@ -81,16 +81,18 @@ public static class ZigStructCreator
             var resetValue  = register.ResetValue?.Value ?? 0;
             if (register.Fields != null && register.Fields.Value.Fields != null)
             {
-                foreach (var field in register.Fields.Value.Fields.OrderBy(a => a.BitOffset))
+                foreach (var field in register.Fields.Value.Fields.OrderBy(a => a.GetBitOffset()))
                 {
+                    var bitOffset = field.GetBitOffset();
+                    var bitWidth = field.GetBitWidth();
                     var fname = field.Name.ToLower();
-                    if (field.BitOffset > nextBit)
-                        regLines.Add(BuildReserved(resetValue, field.BitOffset, field.BitOffset - nextBit, rw));
+                    if (bitOffset > nextBit)
+                        regLines.Add(BuildReserved(resetValue, bitOffset, bitOffset - nextBit, rw));
 
-                    if (field.BitWidth == 1)
+                    if (bitWidth == 1)
                     {
                         var iv = rw
-                            ? BuildInitValue(resetValue, field.BitOffset, field.BitWidth, true)
+                            ? BuildInitValue(resetValue, bitOffset, bitWidth, true)
                             : "";
                         regLines.Add($"    {fname}: bool{iv},");
                     }
@@ -100,7 +102,7 @@ public static class ZigStructCreator
                         regLines.Add($"    {fname}: {v},");
                     }
 
-                    nextBit = field.BitOffset + field.BitWidth;
+                    nextBit = bitOffset + bitWidth;
                 }
             }
             if (nextBit < size)
@@ -116,14 +118,16 @@ public static class ZigStructCreator
 
     private static string BuildFieldStruct(string peripheralName, List<string> lines, Field field, uint resetValue, bool rw)
     {
+        var bitOffset = field.GetBitOffset();
+        var bitWidth = field.GetBitWidth();
         if (field.EnumeratedValues == null)
         {
-            var iv = rw ? BuildInitValue(resetValue, field.BitOffset, field.BitWidth, true) : "";
-            return $"u{field.BitWidth}{iv}";
+            var iv = rw ? BuildInitValue(resetValue, bitOffset, bitWidth, true) : "";
+            return $"u{bitWidth}{iv}";
         }
         var sname = BuildRegisterName(peripheralName, field.Name);
-        var value = BuildInitValue(resetValue, field.BitOffset, field.BitWidth);
-        lines.Add($"pub const {sname} = enum(u{field.BitWidth}) {{");
+        var value = BuildInitValue(resetValue, bitOffset, bitWidth);
+        lines.Add($"pub const {sname} = enum(u{bitWidth}) {{");
         var initName = "Unknown";
         foreach (var v in field.EnumeratedValues?.EnumeratedValues ?? Enumerable.Empty<EnumeratedValue>())
         {
