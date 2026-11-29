@@ -41,17 +41,16 @@ pub const Bkp = extern struct {
     tpcsr: BkpTpCsr,
     reserved4: [5]u16,
     data2: [32]BkpData,
-
-
-    pub fn enable() void {
-        rcc.rcc.apb1pcenr.bkpen = true;
-    }
-
-    pub fn reset() void {
-        rcc.rcc.bdctlr.bdrst = true;
-        rcc.rcc.bdctlr.bdrst = false;
-    }
 };
+
+pub fn enable() void {
+    rcc.rcc.apb1pcenr.bkpen = true;
+}
+
+pub fn reset() void {
+    rcc.rcc.bdctlr.bdrst = true;
+    rcc.rcc.bdctlr.bdrst = false;
+}
 
 pub const bkp: *volatile Bkp = @ptrFromInt(BKP_BASE);
 

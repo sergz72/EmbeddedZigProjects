@@ -74,7 +74,7 @@ inline fn initUsart() void {
     USART_RX_PORT.bshr = USART_RX_PIN_MASK; // pullup
     USART_RX_PORT.init(USART_RX_PIN_MASK, gpio.GpioCnfInputPullupPulldown);
     USART_INSTANCE.init(115200, cpu.cpu.current_frequency);
-    pfic.pfic.interruptEnable(interrupts.Interrupt.USART1.toU8());
+    pfic.interruptEnable(interrupts.Interrupt.USART1.toU8());
     usart_writer.usart_writer.writeCharFunc = usartWrite;
 }
 
@@ -82,13 +82,13 @@ inline fn initTimer() void {
     TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
     TIMER_INSTANCE.atrlr.value16 = 10000 - 1; //1 second interval
     TIMER_INSTANCE.dmaintenr = timer.TimerDmaIntEnr{.uie = true};
-    pfic.pfic.interruptEnable(interrupts.Interrupt.TIM4.toU8());
+    pfic.interruptEnable(interrupts.Interrupt.TIM4.toU8());
     timer_interrupt = false;
 }
 
 inline fn initClock() void {
-    rcc.rcc.setSystemClockTo48MHz();
-    rcc.rcc.enableLsi();
+    rcc.setSystemClockTo48MHz();
+    rcc.enableLsi();
 }
 
 export fn SystemInit() callconv(.c) void {
@@ -102,9 +102,9 @@ export fn SystemInit() callconv(.c) void {
     LED_PORT.init(LED_PIN_MASK, gpio.GpioModeOutputSlowSpeed | gpio.GpioCnfOutputPushPull);
     initUsart();
     initTimer();
-    rtc.rtc.init();
-    rng.rng.init();
-    //if (!iwdg.iwdg.init(10000)) {
+    rtc.init();
+    rng.init();
+    //if (!iwdg.init(10000)) {
     //    while (true) {}
     //}
 }
@@ -135,25 +135,25 @@ pub fn ledToggle() void {
 }
 
 pub fn flashWrite(address: usize, data: []const u8) flash.FlashError!void {
-    flash.flash.flashUnlock();
-    defer flash.flash.flashLock();
-    try flash.flash.write(address, data);
+    flash.flashUnlock();
+    defer flash.flashLock();
+    try flash.write(address, data);
 }
 
 pub fn flashSectorErase(address: usize) flash.FlashError!void {
-    flash.flash.flashUnlock();
-    defer flash.flash.flashLock();
-    try flash.flash.pageErase(address);
+    flash.flashUnlock();
+    defer flash.flashLock();
+    try flash.pageErase(address);
 }
 
 pub fn reboot() void {
-    pfic.pfic.systemReset();
+    pfic.systemReset();
 }
 
 pub fn wdtReset() void {
-    //iwdg.iwdg.reload();
+    //iwdg.reload();
 }
 
 pub fn getResetCause() []const u8 {
-    return rcc.rcc.getResetCause();
+    return rcc.getResetCause();
 }

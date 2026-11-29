@@ -67,75 +67,75 @@ pub const Flash = extern struct {
     obr: u32,
     wpr: u32,
     flash_modekeyr: u32,
-
-    pub fn flashUnlock(self: *volatile Flash) void {
-        self.keyr = FLASH_UNLOCK_KEY1;
-        self.keyr = FLASH_UNLOCK_KEY2;
-    }
-
-    pub fn flashLock(self: *volatile Flash) void {
-        self.ctlr.lock = true;
-    }
-
-    pub fn wait(self: *volatile Flash, timeout: usize) FlashError!void {
-        for (0..timeout) |_| {
-            const sts = self.statr;
-            if (sts.wrprterr) {
-                return FlashError.ProtectionError;
-            }
-            if (!sts.bsy) {
-                return;
-            }
-        }
-        return FlashError.Timeout;
-    }
-
-    pub fn pageErase(self: *volatile Flash, address: usize) FlashError!void {
-        self.statr = FlashStat{.eop = true, .wrprterr = true};
-        self.ctlr.per = true;
-        self.addr = address;
-        self.ctlr.strt = true;
-        defer self.ctlr.per = false;
-        try self.wait(ERASE_TIMEOUT);
-    }
-
-    pub fn halfWordProgram(self: *volatile Flash, address: usize, data: u16) FlashError!void {
-        if (address & 1 != 0) {
-            return FlashError.InvalidAddress;
-        }
-        self.statr = FlashStat{.eop = true, .wrprterr = true};
-        self.ctlr.pg = true;
-        const p: *u16 = @ptrFromInt(address);
-        p.* = data;
-        defer self.ctlr.pg = false;
-        try self.wait(PROGRAMMING_TIMEOUT);
-    }
-
-    pub fn write16(self: *volatile Flash, address: usize, data: []u16) FlashError!void {
-        var a = address;
-        for (data) |half| {
-            try self.halfWordProgram(a, half);
-            a += 2;
-        }
-    }
-
-    pub fn write(self: *volatile Flash, address: usize, data: []const u8) FlashError!void {
-        var a = address;
-        var l = data.len;
-        var idx: usize = 0;
-        while (l >= 2) {
-            const half = std.mem.readInt(u16, data[idx..][0..2], .little);
-            try self.halfWordProgram(a, half);
-            a += 2;
-            idx += 2;
-            l -= 2;
-        }
-        if (l != 0) {
-            const v: u16 = @as(u16, data[idx]) | 0xFF00;
-            try self.halfWordProgram(a, v);
-        }
-    }
 };
+
+pub fn flashUnlock() void {
+    flash.keyr = FLASH_UNLOCK_KEY1;
+    flash.keyr = FLASH_UNLOCK_KEY2;
+}
+
+pub fn flashLock() void {
+    flash.ctlr.lock = true;
+}
+
+pub fn wait(timeout: usize) FlashError!void {
+    for (0..timeout) |_| {
+        const sts = flash.statr;
+        if (sts.wrprterr) {
+            return FlashError.ProtectionError;
+        }
+        if (!sts.bsy) {
+            return;
+        }
+    }
+    return FlashError.Timeout;
+}
+
+pub fn pageErase(address: usize) FlashError!void {
+    flash.statr = FlashStat{.eop = true, .wrprterr = true};
+    flash.ctlr.per = true;
+    flash.addr = address;
+    flash.ctlr.strt = true;
+    defer flash.ctlr.per = false;
+    try wait(ERASE_TIMEOUT);
+}
+
+pub fn halfWordProgram(address: usize, data: u16) FlashError!void {
+    if (address & 1 != 0) {
+        return FlashError.InvalidAddress;
+    }
+    flash.statr = FlashStat{.eop = true, .wrprterr = true};
+    flash.ctlr.pg = true;
+    const p: *u16 = @ptrFromInt(address);
+    p.* = data;
+    defer flash.ctlr.pg = false;
+    try wait(PROGRAMMING_TIMEOUT);
+}
+
+pub fn write16(address: usize, data: []u16) FlashError!void {
+    var a = address;
+    for (data) |half| {
+        try halfWordProgram(a, half);
+        a += 2;
+    }
+}
+
+pub fn write(address: usize, data: []const u8) FlashError!void {
+    var a = address;
+    var l = data.len;
+    var idx: usize = 0;
+    while (l >= 2) {
+        const half = std.mem.readInt(u16, data[idx..][0..2], .little);
+        try halfWordProgram(a, half);
+        a += 2;
+        idx += 2;
+        l -= 2;
+    }
+    if (l != 0) {
+        const v: u16 = @as(u16, data[idx]) | 0xFF00;
+        try halfWordProgram(a, v);
+    }
+}
 
 pub const flash: *volatile Flash = @ptrFromInt(FLASH_BASE);
 

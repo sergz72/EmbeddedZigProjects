@@ -92,6 +92,13 @@ pub const RccCfgr0 = bitpack struct(u32) {
     adc_duty_gt50: bool = false
 };
 
+const RccUsbHsClk = enum(u2) {
+    _3MHz = 0,
+    _4MHz = 1,
+    _8MHz = 2,
+    _5MHz = 3
+};
+
 pub const RccCfgr2 = bitpack struct(u32) {
     prediv1: u4 = 0,
     prediv2: u4 = 0,
@@ -106,7 +113,7 @@ pub const RccCfgr2 = bitpack struct(u32) {
     reserved: u1 = 0,
     usbhsdiv: u3 = 0,
     usbhspllsrc_his: bool = false,
-    usbhsclk: u2 = 0,
+    usbhsclk: RccUsbHsClk = ._3MHz,
     usbhspll: bool = false,
     usbhssrc_phy: bool = false
 };
@@ -230,86 +237,115 @@ pub const Rcc = extern struct {
     rstsckr: RccRstsckr,
     ahbrstr: u32,
     cfgr2: RccCfgr2,
+};
 
-    pub fn enableLsi(self: *volatile Rcc) void {
-        self.rstsckr.lsion = true;
-        while (!self.rstsckr.lsirdy) {
-            asm volatile("nop");
-        }
+pub fn enableLsi() void {
+    rcc.rstsckr.lsion = true;
+    while (!rcc.rstsckr.lsirdy) {
+        asm volatile("nop");
     }
+}
 
-    pub fn rtcEnable(self: *volatile Rcc) void {
-        self.bdctlr.lseon = true;
-        while (!self.bdctlr.lserdy) {
-            asm volatile ("nop");
-        }
-        self.bdctlr.rtcsel = .lse;
-        self.bdctlr.rtcen = true;
+pub fn rtcEnable() void {
+    rcc.bdctlr.lseon = true;
+    while (!rcc.bdctlr.lserdy) {
+        asm volatile ("nop");
     }
+    rcc.bdctlr.rtcsel = .lse;
+    rcc.bdctlr.rtcen = true;
+}
 
-    pub fn usbFsClkConfig(self: *volatile Rcc) bool {
+inline fn usbClk48MConfig(src: bool) void {
+    rcc.cfgr2.usbhssrc_phy = src;
+}
+
+inline fn usbHsPllClkConfig(src_his: bool) void {
+    rcc.cfgr2.usbhspllsrc_his = src_his;
+}
+
+inline fn usbHsDivConfig(div: u3) void {
+    rcc.cfgr2.usbhsdiv = div;
+}
+
+inline fn usbHsPllRefClkConfig(clk: RccUsbHsClk) void {
+    rcc.cfgr2.usbhsclk = clk;
+}
+
+inline fn usbHsPllEnable() void {
+    rcc.cfgr2.usbhspll = true;
+}
+
+pub fn usbFsClkConfig(d8c: bool) bool {
+    if (d8c) {
+        usbClk48MConfig(true); // USB HS 48MHz clock source is USBPHY
+        usbHsPllClkConfig(false); // HSE as source for USBHS PLL
+        usbHsDivConfig(1); // Divide by 2
+        usbHsPllRefClkConfig(._4MHz); // USBHS PLL reference clock is 4MHz
+        usbHsPllEnable(); // Enable USBHS PLL
+        return true;
+    } else {
         switch (cpu.cpu.current_frequency) {
             144000000 => {
-                self.cfgr0.usbpre = .div3;
+                rcc.cfgr0.usbpre = .div3;
                 return true;
             },
             96000000 => {
-                self.cfgr0.usbpre = .div2;
+                rcc.cfgr0.usbpre = .div2;
                 return true;
             },
             48000000 => {
-                self.cfgr0.usbpre = .off;
+                rcc.cfgr0.usbpre = .off;
                 return true;
             },
             else => return false
         }
     }
+}
 
-    fn hseOn(self: *volatile Rcc) void {
-        self.ctlr.hseon = true;
-        while (!self.ctlr.hserdy) {
-            asm volatile ("nop");
-        }
+fn hseOn() void {
+    rcc.ctlr.hseon = true;
+    while (!rcc.ctlr.hserdy) {
+        asm volatile ("nop");
     }
+}
 
-    fn pllOn(self: *volatile Rcc) void {
-        self.ctlr.pllon = true;
-        while (!self.ctlr.pllrdy) {
-            asm volatile ("nop");
-        }
-        self.cfgr0.sw = .pll;
-        while (self.cfgr0.sws != .pll) {
-            asm volatile ("nop");
-        }
+fn pllOn() void {
+    rcc.ctlr.pllon = true;
+    while (!rcc.ctlr.pllrdy) {
+        asm volatile ("nop");
     }
+    rcc.cfgr0.sw = .pll;
+    while (rcc.cfgr0.sws != .pll) {
+        asm volatile ("nop");
+    }
+}
 
-    pub fn setSystemClockToHSE(self: *volatile Rcc) void {
-        self.hseOn();
-        self.cfgr0.sw = .hse;
-        while (self.cfgr0.sws != .hse) {
-            asm volatile ("nop");
-        }
+pub fn setSystemClockToHSE() void {
+    hseOn();
+    rcc.cfgr0.sw = .hse;
+    while (rcc.cfgr0.sws != .hse) {
+        asm volatile ("nop");
     }
+}
 
-    pub fn setSystemClockTo48MHz(self: *volatile Rcc) void {
-        self.hseOn();
-        self.cfgr0.pllsrc_hse_or_prediv1 = true;
-        self.cfgr0.pllmul = 4; // MUL6 - 8MHz * 6 = 48MHz
-        self.pllOn();
-        cpu.cpu.setAll(48000000);
-    }
+pub fn setSystemClockTo48MHz() void {
+    hseOn();
+    rcc.cfgr0.pllsrc_hse_or_prediv1 = true;
+    rcc.cfgr0.pllmul = 4; // MUL6 - 8MHz * 6 = 48MHz
+    pllOn();
+    cpu.cpu.setAll(48000000);
+}
 
-    pub fn getResetCause(self: *volatile Rcc) []const u8 {
-        const sts = self.rstsckr;
-        self.rstsckr.rmvf = true; // Clear reset flags after reading
-        if (sts.wwdgrstf) return "WWDG Reset";
-        if (sts.iwdgrstf) return "IWDG Reset";
-        if (sts.sftrstf) return "Software Reset";
-        if (sts.porrstf) return "POR Reset";
-        if (sts.pinrstf) return "NRST Reset";
-        return "Unknown Reset Cause";
-    }
-};
+pub fn getResetCause() []const u8 {
+    const sts = rcc.rstsckr;
+    rcc.rstsckr.rmvf = true; // Clear reset flags after reading
+    if (sts.wwdgrstf) return "WWDG Reset";
+    if (sts.iwdgrstf) return "IWDG Reset";
+    if (sts.sftrstf) return "Software Reset";
+    if (sts.porrstf) return "POR Reset";
+    if (sts.pinrstf) return "NRST Reset";
+    return "Unknown Reset Cause";
+}
 
 pub const rcc: *volatile Rcc = @ptrFromInt(RCC_BASE);
 

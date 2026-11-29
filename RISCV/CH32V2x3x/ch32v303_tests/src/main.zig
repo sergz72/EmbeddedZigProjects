@@ -43,11 +43,11 @@ const crc_generators: crc_commands.Generators = .{
 };
 
 fn crc32(data:[]const u8) u32 {
-    return crc.crc.calculate(data);
+    return crc.calculate(data);
 }
 
 fn trngGen(data: []u32) bool {
-    rng.rng.generate(data) catch return false;
+    rng.generate(data) catch return false;
     return true;
 }
 
@@ -76,7 +76,7 @@ fn cdcRxCallback(data: []const u8) void {
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
-    const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a) catch {
+    const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a, false) catch {
         while (true){
             system_timer.delayms(100);
             hal.ledToggle();
