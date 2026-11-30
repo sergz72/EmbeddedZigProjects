@@ -1,12 +1,9 @@
 const std = @import("std");
 const rcc = @import("rcc");
 const system_timer = @import("system_timer");
-const gpio = @import("gpio");
 const pfic = @import("pfic");
 const interrupts = @import("interrupts");
 const usb_device = @import("usb_device");
-
-const USB_FS_MAX_PACKET_SIZE = 64;
 
 const USBFS_BASE: usize = 0x50000000;
 
@@ -197,12 +194,13 @@ pub inline fn ep0Reset() void {
     usbfs.uep_ctrl[0].rx_ctrl = UsbFsUepTxRxCtrl{.res = .ack};
 }
 
-pub fn devicePreinit(d8c: bool) bool {
+pub fn devicePreinit(use_usbhs_pll: bool) bool {
     @setRuntimeSafety(false);
-    if (!rcc.usbFsClkConfig(d8c))
-        return false;
-    if (d8c) {
+    if (use_usbhs_pll) {
+        rcc.usbHsPllEnable();
         rcc.rcc.ahbpcenr.usbhsen = true;
+    } else if (!rcc.usbFsClkConfig()) {
+            return false;
     }
     rcc.rcc.ahbpcenr.otg_fsen = true;
 
@@ -369,7 +367,7 @@ pub inline fn haltEndpointRx(ep_no: u3, halt: bool) void {
 }
 
 pub const usbfs: *volatile UsbFs = @ptrFromInt(USBFS_BASE);
-pub var ep0_buffer: [USB_FS_MAX_PACKET_SIZE]u8 align(4) = undefined;
+pub var ep0_buffer: [usb_device.USB_FS_MAX_PACKET_SIZE]u8 align(4) = undefined;
 
 test "sizeof test" {
     try std.testing.expectEqual(0x5C, @sizeOf(UsbFs));

@@ -271,34 +271,29 @@ inline fn usbHsPllRefClkConfig(clk: RccUsbHsClk) void {
     rcc.cfgr2.usbhsclk = clk;
 }
 
-inline fn usbHsPllEnable() void {
+pub fn usbHsPllEnable() void {
+    usbClk48MConfig(true); // USB HS 48MHz clock source is USBPHY
+    usbHsPllClkConfig(false); // HSE as source for USBHS PLL
+    usbHsDivConfig(1); // Divide by 2
+    usbHsPllRefClkConfig(._4MHz); // USBHS PLL reference clock is 4MHz
     rcc.cfgr2.usbhspll = true;
 }
 
-pub fn usbFsClkConfig(d8c: bool) bool {
-    if (d8c) {
-        usbClk48MConfig(true); // USB HS 48MHz clock source is USBPHY
-        usbHsPllClkConfig(false); // HSE as source for USBHS PLL
-        usbHsDivConfig(1); // Divide by 2
-        usbHsPllRefClkConfig(._4MHz); // USBHS PLL reference clock is 4MHz
-        usbHsPllEnable(); // Enable USBHS PLL
-        return true;
-    } else {
-        switch (cpu.cpu.current_frequency) {
-            144000000 => {
-                rcc.cfgr0.usbpre = .div3;
-                return true;
-            },
-            96000000 => {
-                rcc.cfgr0.usbpre = .div2;
-                return true;
-            },
-            48000000 => {
-                rcc.cfgr0.usbpre = .off;
-                return true;
-            },
-            else => return false
-        }
+pub fn usbFsClkConfig() bool {
+    switch (cpu.cpu.current_frequency) {
+        144000000 => {
+            rcc.cfgr0.usbpre = .div3;
+            return true;
+        },
+        96000000 => {
+            rcc.cfgr0.usbpre = .div2;
+            return true;
+        },
+        48000000 => {
+            rcc.cfgr0.usbpre = .off;
+            return true;
+        },
+        else => return false
     }
 }
 
