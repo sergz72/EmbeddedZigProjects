@@ -17,6 +17,14 @@ pub const Prcr = bitpack struct(u16) {
     prkey: u8 = 0xA5
 };
 
+pub fn setAll(frequency: usize) void {
+    cpu.current_frequency = frequency;
+    cpu.pcka_frequency = frequency;
+    cpu.pckb_frequency = frequency;
+    cpu.pckc_frequency = frequency;
+    cpu.pckd_frequency = frequency;
+}
+
 pub var prcr: *volatile Prcr = @ptrFromInt(PRCR_BASE);
 
 pub var cpu = Cpu{

@@ -49,11 +49,6 @@ pub const SystemSckscr = enum(u8) {
     pll = 5
 };
 
-pub const SystemPllcr = bitpack struct(u8) {
-    pllstp: bool = true,
-    reserved: u7 = 0,
-};
-
 pub const SystemPllDiv = enum(u2) {
     reserved = 0,
     div2 = 1,
@@ -496,6 +491,19 @@ pub const SystemVbtwfr = bitpack struct(u8) {
     reserved: u3 = 0,
 };
 
+pub const SystemHcfrq = enum(u3) {
+    _24MHz = 0,
+    _32MHz = 2,
+    _48MHz = 4,
+    _64MHz = 5,
+};
+
+pub const SystemHocoCr2 = bitpack struct(u8) {
+    reserved: u3 = 0,
+    hcfrq1: SystemHcfrq,
+    reserved2: u2 = 0,
+};
+
 pub const System = extern struct {
     reserved0: [3]u32,
     sbycr: SystemSbycr,
@@ -505,14 +513,14 @@ pub const System = extern struct {
     reserved2: u16,
     sckscr: SystemSckscr,
     reserved3: [3]u8,
-    pllcr: SystemPllcr,
+    pllcr: SystemClockStop,
     pllccr2: SystemPllCcr2,
     reserved4: [5]u8,
     memwait: SystemMemwait,
     mosccr: SystemClockStop,
     reserved5: [3]u8,
     hococr: SystemClockStop,
-    reserved6: [1]u8,
+    hococr2: SystemHocoCr2,
     mococr: SystemClockStop,
     reserved7: [3]u8,
     oscsf: SystemOscsf,

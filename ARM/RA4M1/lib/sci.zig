@@ -1,3 +1,5 @@
+const cpu = @import("cpu");
+
 const SCI0_BASE = 0x40070000;
 const SCI1_BASE = 0x40070020;
 const SCI2_BASE = 0x40070040;
@@ -219,7 +221,17 @@ pub const Sci = extern struct {
     lsr: SciLsr,
     cdr: u16,
     sptr: SciSptr,
-    reserved: [3]u8
+    reserved: [3]u8,
+
+    pub fn init(self: *volatile Sci, baud_rate: usize) void {
+        _ = baud_rate;
+        //const divider = cpu.clock_freq / baud_rate / 64;
+        self.brr = 12; // 115200 baud rate, 8 MHz clock
+        //self.mddr = 236; // 115200 baud rate, 8 MHz clock
+        //self.semr = SciSemr{.brme = true};
+        //self.brr = @truncate(divider);
+        self.scr = SciScr{.rie = true, .re = true, .te = true};
+    }
 };
 
 pub const sci0: *volatile Sci = @ptrFromInt(SCI0_BASE);

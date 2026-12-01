@@ -36,7 +36,7 @@ fn initAgt() void {
 }
 
 export fn SystemInit() callconv(.c) void {
-    board.init();
+    board.init(48_000_000);
     //initGpt();
     initAgt();
     board.initUart();
