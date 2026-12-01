@@ -46,12 +46,6 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const lpm = b.addModule("lpm", .{
-        .root_source_file = b.path("../lib/lpm.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const nvic = b.addModule("nvic", .{
         .root_source_file = b.path("../../lib/nvic.zig"),
         .target = target,
@@ -79,6 +73,24 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const board = b.addModule("board", .{
+        .root_source_file = b.path("../lib/weact_board.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "icu", .module = icu },
+            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "port", .module = port },
+            .{ .name = "gpt", .module = gpt },
+            .{ .name = "agt", .module = agt },
+            .{ .name = "nvic", .module = nvic },
+            .{ .name = "system", .module = system },
+            .{ .name = "sci", .module = sci },
+            .{ .name = "mstp", .module = mstp },
+        },
+    });
+
     const exe = b.addExecutable(.{
         .name = "ra4m1_blink.elf",
         .root_module = b.createModule(.{
@@ -86,16 +98,13 @@ pub fn build(b: *std.Build) !void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
+                .{ .name = "board", .module = board },
                 .{ .name = "icu", .module = icu },
-                .{ .name = "system_timer", .module = system_timer },
                 .{ .name = "cpu", .module = cpu },
-                .{ .name = "port", .module = port },
                 .{ .name = "gpt", .module = gpt },
                 .{ .name = "agt", .module = agt },
-                .{ .name = "lpm", .module = lpm },
                 .{ .name = "nvic", .module = nvic },
                 .{ .name = "system", .module = system },
-                .{ .name = "sci", .module = sci },
                 .{ .name = "mstp", .module = mstp },
             },
         }),

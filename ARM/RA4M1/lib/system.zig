@@ -378,11 +378,6 @@ pub const SystemVbtcr1 = bitpack struct(u8) {
     reserved: u7 = 0,
 };
 
-pub const SystemSosccr = bitpack struct(u8) {
-    sostp: bool = true,
-    reserved: u7 = 0,
-};
-
 pub const SystemSodrv = enum(u2) {
     normal_mode = 0,
     low_power_mode1 = 1,
@@ -393,11 +388,6 @@ pub const SystemSodrv = enum(u2) {
 pub const SystemSomcr = bitpack struct(u8) {
     sodrv: SystemSodrv = .normal_mode,
     reserved: u6 = 0,
-};
-
-pub const SystemLococr = bitpack struct(u8) {
-    lcstp: bool = false,
-    reserved: u7 = 0,
 };
 
 pub const SystemVbtlvdlvl = enum(u2) {
@@ -581,10 +571,10 @@ pub const System = extern struct {
     reserved29: [3]u8,
     vbtcr1: SystemVbtcr1,
     reserved30: [96]u8,
-    sosccr: SystemSosccr,
+    sosccr: SystemClockStop,
     somcr: SystemSomcr,
     reserved31: [14]u8,
-    lococr: SystemLococr,
+    lococr: SystemClockStop,
     reserved32: [1]u8,
     locoutcr: u8,
     reserved33: [29]u8,
