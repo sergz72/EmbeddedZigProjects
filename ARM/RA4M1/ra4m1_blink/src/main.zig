@@ -1,12 +1,11 @@
 const cpu = @import("cpu");
-const clock = @import("clock");
+const system = @import("system");
 const port = @import("port");
 const gpt = @import("gpt");
-const lpm = @import("lpm");
 const nvic = @import("nvic");
 const icu = @import("icu");
 const agt = @import("agt");
-const backup = @import("backup");
+const mstp = @import("mstp");
 const system_timer = @import("system_timer");
 const sci = @import("sci");
 
@@ -38,23 +37,23 @@ export fn ApplicationInterrupt1Handler() callconv(.c) void {
 fn initClocks() void {
     cpu.prcr.* = cpu.Prcr{.prc0 = true}; // Enable write access to the clock registers
     // 16 mhz crystal oscillator onboard
-    clock.clock.mosccr = clock.ClockStop{.stop = false};
-    while (!clock.clock.oscsf.moscsf) {
+    system.system.mosccr = system.SystemClockStop{.stop = false};
+    while (!system.system.oscsf.moscsf) {
         asm volatile ("nop");
     }
-    clock.clock.sckscr = .mosc;
-    clock.clock.sckdivcr.ick = .div2;
-    clock.clock.sckdivcr.fck = .div2;
-    clock.clock.sckdivcr.pcka = .div2;
-    clock.clock.sckdivcr.pckb = .div2;
-    clock.clock.sckdivcr.pckc = .div2;
-    clock.clock.sckdivcr.pckd = .div2;
-    _ = clock.clock.sckdivcr;
+    system.system.sckscr = .mosc;
+    system.system.sckdivcr.ick = .div2;
+    system.system.sckdivcr.fck = .div2;
+    system.system.sckdivcr.pcka = .div2;
+    system.system.sckdivcr.pckb = .div2;
+    system.system.sckdivcr.pckc = .div2;
+    system.system.sckdivcr.pckd = .div2;
+    _ = system.system.sckdivcr;
     cpu.prcr.* = cpu.Prcr{}; // Disable write access to the clock registers
 }
 
 fn initGpt() void {
-    lpm.mstpcrd.gpt32 = false;
+    system.system.mstpcrd.gpt32 = false;
     timer_interrupt = false;
     gpt.gpt32[0].gtpr = cpu.cpu.pckd_frequency / 10 - 1;
     icu.icu.ielsr[0] = icu.IcuIelsr{.iels = .GPT0_COUNTER_OVERFLOW};
@@ -63,8 +62,8 @@ fn initGpt() void {
 }
 
 fn initAgt() void {
-    backup.backup.vbtcr1 = 1; // Stop battery power supply switch.
-    lpm.mstpcrd.agt0 = false;
+    system.system.vbtcr1 = system.SystemVbtcr1{.bpwswstp = true}; // Stop battery power supply switch.
+    mstp.mstp.mstpcrd.agt0 = false;
     timer_interrupt = false;
     agt.agt[0].agt = 32768 - 1;
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
@@ -74,7 +73,7 @@ fn initAgt() void {
 }
 
 fn initUart() void {
-    lpm.mstpcrb.sci9 = false;
+    mstp.mstp.mstpcrb.sci9 = false;
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = true, .b0wi = false};
     port.pfs[UART_PORT][UART_TX_PIN] = port.Pfs{.pmr = true, .psel = UART_PSEL}; // TXD

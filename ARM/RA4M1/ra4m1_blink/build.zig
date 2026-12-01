@@ -16,8 +16,14 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const clock = b.addModule("clock", .{
-        .root_source_file = b.path("../lib/clock.zig"),
+    const system = b.addModule("system", .{
+        .root_source_file = b.path("../lib/system.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const mstp = b.addModule("mstp", .{
+        .root_source_file = b.path("../lib/mstp.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -58,12 +64,6 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const backup = b.addModule("backup", .{
-        .root_source_file = b.path("../lib/backup.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const sci = b.addModule("sci", .{
         .root_source_file = b.path("../lib/sci.zig"),
         .target = target,
@@ -92,11 +92,11 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "port", .module = port },
                 .{ .name = "gpt", .module = gpt },
                 .{ .name = "agt", .module = agt },
-                .{ .name = "backup", .module = backup },
                 .{ .name = "lpm", .module = lpm },
                 .{ .name = "nvic", .module = nvic },
-                .{ .name = "clock", .module = clock },
+                .{ .name = "system", .module = system },
                 .{ .name = "sci", .module = sci },
+                .{ .name = "mstp", .module = mstp },
             },
         }),
     });
