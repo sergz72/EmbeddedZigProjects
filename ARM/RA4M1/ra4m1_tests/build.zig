@@ -34,22 +34,19 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const icu = b.addModule("icu", .{
-        .root_source_file = b.path("../lib/icu.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const gpt = b.addModule("gpt", .{
-        .root_source_file = b.path("../lib/gpt.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const nvic = b.addModule("nvic", .{
         .root_source_file = b.path("../../lib/nvic.zig"),
         .target = target,
         .optimize = optimize
+    });
+
+    const icu = b.addModule("icu", .{
+        .root_source_file = b.path("../lib/icu.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "nvic", .module = nvic }
+        },
     });
 
     const agt = b.addModule("agt", .{
@@ -100,8 +97,6 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "cpu", .module = cpu },
             .{ .name = "port", .module = port },
-            .{ .name = "gpt", .module = gpt },
-            .{ .name = "agt", .module = agt },
             .{ .name = "nvic", .module = nvic },
             .{ .name = "system", .module = system },
             .{ .name = "sci", .module = sci },
@@ -130,7 +125,6 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "board", .module = board },
             .{ .name = "icu", .module = icu },
             .{ .name = "cpu", .module = cpu },
-            .{ .name = "gpt", .module = gpt },
             .{ .name = "agt", .module = agt },
             .{ .name = "nvic", .module = nvic },
             .{ .name = "system", .module = system },

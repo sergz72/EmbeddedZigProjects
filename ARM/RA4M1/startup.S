@@ -143,98 +143,268 @@ __gVectors:
   .weak SysTick_Handler
   .thumb_set SysTick_Handler,Default_Handler
 
-  .weak ApplicationInterrupt0Handler
-  .thumb_set ApplicationInterrupt0Handler,Default_Handler
+  .section .text.ApplicationInterruptHandlers,"ax",%progbits
 
-  .weak ApplicationInterrupt1Handler
-  .thumb_set ApplicationInterrupt1Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt0Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt2Handler
-  .thumb_set ApplicationInterrupt2Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt1Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #4]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt3Handler
-  .thumb_set ApplicationInterrupt3Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt2Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #8]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt4Handler
-  .thumb_set ApplicationInterrupt4Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt3Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #12]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt5Handler
-  .thumb_set ApplicationInterrupt5Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt4Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #16]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt6Handler
-  .thumb_set ApplicationInterrupt6Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt5Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #20]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt7Handler
-  .thumb_set ApplicationInterrupt7Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt6Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #24]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt8Handler
-  .thumb_set ApplicationInterrupt8Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt7Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #28]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt9Handler
-  .thumb_set ApplicationInterrupt9Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt8Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #32]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt10Handler
-  .thumb_set ApplicationInterrupt10Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt9Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #36]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt11Handler
-  .thumb_set ApplicationInterrupt11Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt10Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #40]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt12Handler
-  .thumb_set ApplicationInterrupt12Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt11Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #44]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt13Handler
-  .thumb_set ApplicationInterrupt13Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt12Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #48]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt14Handler
-  .thumb_set ApplicationInterrupt14Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt13Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #52]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt15Handler
-  .thumb_set ApplicationInterrupt15Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt14Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #56]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt16Handler
-  .thumb_set ApplicationInterrupt16Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt15Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #60]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt17Handler
-  .thumb_set ApplicationInterrupt17Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt16Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #64]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt18Handler
-  .thumb_set ApplicationInterrupt18Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt17Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #68]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt19Handler
-  .thumb_set ApplicationInterrupt19Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt18Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #72]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt20Handler
-  .thumb_set ApplicationInterrupt20Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt19Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #76]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt21Handler
-  .thumb_set ApplicationInterrupt21Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt20Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #80]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt22Handler
-  .thumb_set ApplicationInterrupt22Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt21Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #84]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt23Handler
-  .thumb_set ApplicationInterrupt23Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt22Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #88]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt24Handler
-  .thumb_set ApplicationInterrupt24Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt23Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #92]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt25Handler
-  .thumb_set ApplicationInterrupt25Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt24Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #96]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt26Handler
-  .thumb_set ApplicationInterrupt26Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt25Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #100]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt27Handler
-  .thumb_set ApplicationInterrupt27Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt26Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #104]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt28Handler
-  .thumb_set ApplicationInterrupt28Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt27Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #108]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt29Handler
-  .thumb_set ApplicationInterrupt29Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt28Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #112]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt30Handler
-  .thumb_set ApplicationInterrupt30Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt29Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #116]
+  blx r0
+  pop {r4, pc}
 
-  .weak ApplicationInterrupt31Handler
-  .thumb_set ApplicationInterrupt31Handler,Default_Handler
+.thumb_func
+ApplicationInterrupt30Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #120]
+  blx r0
+  pop {r4, pc}
+
+.thumb_func
+ApplicationInterrupt31Handler:
+  push {r4, lr}
+  ldr r0, =handler_table
+  ldr r0, [r0, #124]
+  blx r0
+  pop {r4, pc}
+
+   .section  .data
+   .align 4
+   .global handler_table
+handler_table:
+    .rept 32
+    .word Default_Handler
+    .endr

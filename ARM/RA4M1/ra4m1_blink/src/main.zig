@@ -8,19 +8,19 @@ const mstp = @import("mstp");
 const board = @import("board");
 
 var timer_interrupt: bool = undefined;
+var timer_interrupt_no: u8 = undefined;
 
-export fn ApplicationInterrupt1Handler() callconv(.c) void {
+export fn timerHandler() callconv(.c) void {
     timer_interrupt = true;
     agt.agt[0].agtcr.tundf = false;
-    icu.icu.ielsr[1].ir = false;
+    icu.interruptFinished(timer_interrupt_no);
 }
 
 fn initGpt() void {
     system.system.mstpcrd.gpt32 = false;
     timer_interrupt = false;
     gpt.gpt32[0].gtpr = cpu.cpu.pckd_frequency / 10 - 1;
-    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .GPT0_COUNTER_OVERFLOW};
-    nvic.nvic.interrupt_enable(1);
+    timer_interrupt_no = icu.registerInterrupt(.GPT0_COUNTER_OVERFLOW, &timerHandler);
     gpt.gpt32[0].gtcr = gpt.GptCr{.cst = true}; // start timer
 }
 
@@ -30,8 +30,7 @@ fn initAgt() void {
     timer_interrupt = false;
     agt.agt[0].agt = 32768 - 1;
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
-    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .AGT0_INT};
-    nvic.enableInterrupt(1);
+    timer_interrupt_no = icu.registerInterrupt(.AGT0_INT, &timerHandler);
     agt.agt[0].agtcr = agt.AgtCr{.tstart = true};
 }
 
@@ -39,7 +38,11 @@ export fn SystemInit() callconv(.c) void {
     board.init(48_000_000);
     //initGpt();
     initAgt();
-    board.initUart();
+    board.initUart(115200, &uartCallback);
+}
+
+fn uartCallback(c: u8) void {
+    board.UART_INSTANCE.tdr = c;
 }
 
 export fn main() callconv(.c) noreturn {

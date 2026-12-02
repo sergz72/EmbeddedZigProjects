@@ -1,6 +1,5 @@
 const cpu = @import("cpu");
 const system = @import("system");
-const gpt = @import("gpt");
 const nvic = @import("nvic");
 const icu = @import("icu");
 const agt = @import("agt");
@@ -10,12 +9,13 @@ const shell = @import("shell");
 const scb = @import("scb");
 
 pub var timer_interrupt: bool = undefined;
+var timer_interrupt_no: u8 = undefined;
 pub var sh: *shell.Shell = undefined;
 
-export fn ApplicationInterrupt1Handler() callconv(.c) void {
+export fn timerHandler() callconv(.c) void {
     timer_interrupt = true;
     agt.agt[0].agtcr.tundf = false;
-    icu.icu.ielsr[1].ir = false;
+    icu.interruptFinished(timer_interrupt_no);
 }
 
 fn initAgt() void {
@@ -24,8 +24,7 @@ fn initAgt() void {
     timer_interrupt = false;
     agt.agt[0].agt = 32768 - 1;
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
-    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .AGT0_INT};
-    nvic.enableInterrupt(1);
+    timer_interrupt_no = icu.registerInterrupt(.AGT0_INT, &timerHandler);
 }
 
 export fn SystemInit() callconv(.c) void {

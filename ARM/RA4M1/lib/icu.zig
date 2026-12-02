@@ -1,3 +1,5 @@
+const nvic = @import("nvic");
+
 const ICU_BASE: usize = 0x40006000;
 
 const ElcEvent = enum(u8) {
@@ -241,6 +243,27 @@ pub const Icu = extern struct {
     //6300
     ielsr: [32]IcuIelsr
 };
+
+extern var handler_table: [32]*const fn() callconv(.c) void;
+var next_interrupt: u8 = 0;
+
+pub fn registerInterrupt(event: ElcEvent, handler: *const fn() callconv(.c) void) u8 {
+    @setRuntimeSafety(false);
+    if (next_interrupt < 32) {
+        const current_interrupt = next_interrupt; 
+        handler_table[next_interrupt] = handler;
+        next_interrupt += 1;
+        icu.ielsr[current_interrupt] = IcuIelsr{.iels = event};
+        nvic.enableInterrupt(current_interrupt);
+        return current_interrupt;
+    }
+    return 0xFF;
+}
+
+pub inline fn interruptFinished(interrupt_no: u8) void {
+    @setRuntimeSafety(false);
+    icu.ielsr[interrupt_no].ir = false;
+}
 
 pub const icu: *volatile Icu = @ptrFromInt(ICU_BASE);
 

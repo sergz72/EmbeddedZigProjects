@@ -28,18 +28,20 @@ const VBUS_PIN = 1;
 const VBUS_PIN_MASK: u16 = 1 << VBUS_PIN;
 const VBUS_PORT = 4;
 
-const UART_INSTANCE = sci.sci9;
+pub const UART_INSTANCE = sci.sci9;
 const UART_PORT = 1;
 const UART_TX_PIN = 9;
 const UART_RX_PIN = 10;
 const UART_PSEL = 5;
 
 var uart_callback: *const fn(u8) void = undefined;
+var uart_interrupt_no: u8 = undefined;
 
-export fn ApplicationInterrupt0Handler() callconv(.c) void {
+export fn uartHandler() callconv(.c) void {
+    @setRuntimeSafety(false);
     const data = sci.sci9.rdr;
     uart_callback(data);
-    icu.icu.ielsr[0].ir = false;
+    icu.interruptFinished(uart_interrupt_no);
 }
 
 fn initClocks(frequency: usize) void {
@@ -151,8 +153,7 @@ pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = true};
     sci.sci9.init(baud);
-    icu.icu.ielsr[0] = icu.IcuIelsr{.iels = .SCI9_RXI};
-    nvic.enableInterrupt(0);
+    uart_interrupt_no = icu.registerInterrupt(.SCI9_RXI, &uartHandler);
     usart_writer.usart_writer.writeCharFunc = uartWrite;
 }
 

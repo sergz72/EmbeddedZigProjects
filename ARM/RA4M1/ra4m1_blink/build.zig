@@ -34,20 +34,23 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const nvic = b.addModule("nvic", .{
+        .root_source_file = b.path("../../lib/nvic.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const icu = b.addModule("icu", .{
         .root_source_file = b.path("../lib/icu.zig"),
         .target = target,
-        .optimize = optimize
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "nvic", .module = nvic }
+        },
     });
 
     const gpt = b.addModule("gpt", .{
         .root_source_file = b.path("../lib/gpt.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const nvic = b.addModule("nvic", .{
-        .root_source_file = b.path("../../lib/nvic.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -73,6 +76,12 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const usart_writer = b.addModule("usart_writer", .{
+        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/weact_board.zig"),
         .target = target,
@@ -88,6 +97,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "system", .module = system },
             .{ .name = "sci", .module = sci },
             .{ .name = "mstp", .module = mstp },
+            .{ .name = "usart_writer", .module = usart_writer },
         },
     });
 
