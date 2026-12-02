@@ -6,8 +6,11 @@ const icu = @import("icu");
 const agt = @import("agt");
 const mstp = @import("mstp");
 const board = @import("board");
+const shell = @import("shell");
+const scb = @import("scb");
 
 pub var timer_interrupt: bool = undefined;
+pub var sh: *shell.Shell = undefined;
 
 export fn ApplicationInterrupt1Handler() callconv(.c) void {
     timer_interrupt = true;
@@ -23,11 +26,31 @@ fn initAgt() void {
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
     icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .AGT0_INT};
     nvic.enableInterrupt(1);
-    agt.agt[0].agtcr = agt.AgtCr{.tstart = true};
 }
 
 export fn SystemInit() callconv(.c) void {
     board.init(48000000);
     initAgt();
-    board.initUart();
+    board.initUart(115200, &usartCallback);
+    mstp.mstp.mstpcrc.cac = false;
+}
+
+fn usartCallback(data: u8) void {
+    sh.processChar(0, data);
+}
+
+pub fn reboot() void {
+    scb.scb.reboot();
+}
+
+pub fn wdtReset() void {
+    //iwdg.iwdg.reload();
+}
+
+pub fn getResetCause() []const u8 {
+    return "Unknown"; //rcc.rcc.getResetCause();
+}
+
+pub fn startTimer() void {
+    agt.agt[0].agtcr = agt.AgtCr{.tstart = true};
 }

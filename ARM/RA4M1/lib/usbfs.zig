@@ -1,3 +1,7 @@
+const mstp = @import("mstp");
+const icu = @import("icu");
+const nvic = @import("nvic");
+
 const USBFS_BASE = 0x40090000;
 
 pub const UsbfsSyscfg = bitpack struct(u16) {
@@ -371,6 +375,34 @@ pub const Usbfs = extern struct {
     reserved21: u16,
     devadd: [6]UsbfsDevadd,
 };
+
+pub fn preInit() void {
+    mstp.mstp.mstpcrb.usbfs = false; // Clear the module stop bit for USBFS
+    usbfs.syscfg = UsbfsSyscfg{.scke = true};
+    while (!usbfs.syscfg.scke) {
+        asm volatile ("nop");
+    }
+    usbfs.syscfg = UsbfsSyscfg{.scke = true, .usbe = true};
+    usbfs.dcpmaxp = UsbfsDcpmaxp{.mps = 64}; // Set the maximum packet size for the DCP
+    usbfs.intsts0 = UsbfsIntsts0{}; // Clear any pending interrupts
+    enableEndpoint(0, true, true);
+    ep0Reset();
+}
+
+pub fn init() void {
+    usbfs.intenb0 = UsbfsIntenb0{.dvse = true, .ctre = true, .brdye = true, .bempe = true};
+    usbfs.syscfg = UsbfsSyscfg{.scke = true, .usbe = true, .dprpu = true};
+    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .USBFS};
+    nvic.enableInterrupt(1);
+}
+
+pub fn ep0Reset() void {
+    //self.epReset(0, .valid, .nak, .control);
+}
+
+pub fn enableEndpoint(ep_no: u3, rx_enable: bool, tx_enable: bool) void {
+    //todo
+}
 
 pub const usbfs: *volatile Usbfs = @ptrFromInt(USBFS_BASE);
 

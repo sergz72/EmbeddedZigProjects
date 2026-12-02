@@ -6,6 +6,7 @@ const mstp = @import("mstp");
 const port = @import("port");
 const nvic = @import("nvic");
 const system_timer = @import("system_timer");
+const usart_writer = @import("usart_writer");
 
 //P012
 const LED_PIN = 12;
@@ -32,16 +33,23 @@ const UART_PORT = 1;
 const UART_TX_PIN = 9;
 const UART_RX_PIN = 10;
 const UART_PSEL = 5;
-const UART_BAUD_RATE = 115200;
+
+var uart_callback: *const fn(u8) void = undefined;
 
 export fn ApplicationInterrupt0Handler() callconv(.c) void {
     const data = sci.sci9.rdr;
-    sci.sci9.tdr = data;
+    uart_callback(data);
     icu.icu.ielsr[0].ir = false;
 }
 
 fn initClocks(frequency: usize) void {
     cpu.prcr.* = cpu.Prcr{.prc0 = true}; // Enable write access to the clock registers
+
+    // 16 MHz crystal oscillator onboard
+    system.system.mosccr = system.SystemClockStop{.stop = false};
+    while (!system.system.oscsf.moscsf) {
+        asm volatile ("nop");
+    }
 
     // 32768 Hz crystal oscillator onboard
     system.system.sosccr = system.SystemClockStop{.stop = false};
@@ -104,11 +112,6 @@ fn initClocks(frequency: usize) void {
             cpu.setAll(frequency);
         },
         16_000_000 => {
-            // 16 MHz crystal oscillator onboard
-            system.system.mosccr = system.SystemClockStop{.stop = false};
-            while (!system.system.oscsf.moscsf) {
-                asm volatile ("nop");
-            }
             // Set the system clock to 16 MHz
             system.system.sckscr = .mosc;
             system.system.sckdivcr.ick = .div1;
@@ -121,11 +124,6 @@ fn initClocks(frequency: usize) void {
             cpu.setAll(frequency);
         },
         else => {
-            // 16 MHz crystal oscillator onboard
-            system.system.mosccr = system.SystemClockStop{.stop = false};
-            while (!system.system.oscsf.moscsf) {
-                asm volatile ("nop");
-            }
             // Set the system clock to 8 MHz
             system.system.sckscr = .mosc;
             system.system.sckdivcr.ick = .div2;
@@ -143,7 +141,8 @@ fn initClocks(frequency: usize) void {
     system_timer.delay_init(system_timer.init_div1);
 }
 
-pub fn initUart() void {
+pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
+    uart_callback = callback;
     mstp.mstp.mstpcrb.sci9 = false;
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = true, .b0wi = false};
@@ -151,9 +150,10 @@ pub fn initUart() void {
     port.pfs[UART_PORT][UART_RX_PIN] = port.Pfs{.pmr = true, .psel = UART_PSEL, .pcr = true}; // RXD
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = true};
-    sci.sci9.init(UART_BAUD_RATE);
+    sci.sci9.init(baud);
     icu.icu.ielsr[0] = icu.IcuIelsr{.iels = .SCI9_RXI};
     nvic.enableInterrupt(0);
+    usart_writer.usart_writer.writeCharFunc = uartWrite;
 }
 
 pub fn init(frequency: usize) void {
@@ -167,4 +167,8 @@ pub fn ledOn() void {
 
 pub fn ledOff() void {
     port.port[LED_PORT].clearBits(LED_PIN_MASK);
+}
+
+pub fn uartWrite(byte: u8) void {
+    UART_INSTANCE.write(byte);
 }

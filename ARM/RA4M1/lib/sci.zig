@@ -232,6 +232,13 @@ pub const Sci = extern struct {
         //self.brr = @truncate(divider);
         self.scr = SciScr{.rie = true, .re = true, .te = true};
     }
+
+    pub fn write(self: *volatile Sci, byte: u8) void {
+        while (!self.ssr.tdre) {
+            asm volatile ("nop");
+        }
+        self.tdr = byte;
+    }
 };
 
 pub const sci0: *volatile Sci = @ptrFromInt(SCI0_BASE);

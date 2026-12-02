@@ -64,6 +64,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const cac = b.addModule("cac", .{
+        .root_source_file = b.path("../lib/cac.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const system_timer = b.addModule("system_timer", .{
         .root_source_file = b.path("../../lib/system_timer.zig"),
         .target = target,
@@ -71,6 +77,18 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "cpu", .module = cpu }
         },
+    });
+
+    const scb = b.addModule("scb", .{
+        .root_source_file = b.path("../../lib/scb.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usart_writer = b.addModule("usart_writer", .{
+        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
     });
 
     const board = b.addModule("board", .{
@@ -88,7 +106,20 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "system", .module = system },
             .{ .name = "sci", .module = sci },
             .{ .name = "mstp", .module = mstp },
+            .{ .name = "usart_writer", .module = usart_writer },
         },
+    });
+
+    const allocator = b.addModule("allocator", .{
+        .root_source_file = b.path("../../lib/fb_allocator.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const shell = b.addModule("shell", .{
+        .root_source_file = b.path("../../../common_lib/shell.zig"),
+        .target = target,
+        .optimize = optimize
     });
 
     const hal = b.addModule("hal", .{
@@ -104,7 +135,19 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "nvic", .module = nvic },
             .{ .name = "system", .module = system },
             .{ .name = "mstp", .module = mstp },
+            .{ .name = "shell", .module = shell },
+            .{ .name = "scb", .module = scb },
         },
+    });
+
+    const cac_commands = b.addModule("cac_commands", .{
+        .root_source_file = b.path("../lib/shell_commands/cac_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "cac", .module = cac }
+        }
     });
 
     const exe = b.addExecutable(.{
@@ -116,6 +159,10 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "board", .module = board },
                 .{ .name = "hal", .module = hal },
+                .{ .name = "usart_writer", .module = usart_writer },
+                .{ .name = "allocator", .module = allocator },
+                .{ .name = "shell", .module = shell },
+                .{ .name = "cac_commands", .module = cac_commands }
             },
         }),
     });
