@@ -57,7 +57,7 @@ export fn SystemInit() callconv(.c) void {
     system_timer.delayInit();
     rcc.rcc.ahbpcenr = rcc.RccCfgrAhbpcEnr{.crcen = true};
     rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim4en = true};
-    board.initUsart(115200, &usartCallback);
+    board.initUsart(115200, &usartCallback, true);
     board.initFlashSpi(.div32);
     board.initEepromI2c(100000);
     initTimer();

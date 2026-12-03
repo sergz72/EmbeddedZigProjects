@@ -118,6 +118,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const i2c = b.addModule("i2c", .{
         .root_source_file = b.path("../lib/i2c.zig"),
         .target = target,
@@ -169,8 +175,8 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const usbfs = b.addModule("usbfs", .{
-        .root_source_file = b.path("../lib/usbfs.zig"),
+    const usbhd = b.addModule("usbhd", .{
+        .root_source_file = b.path("../lib/usbhd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -199,11 +205,11 @@ pub fn build(b: *std.Build) !void {
     });
 
     const usb_cdc_impl = b.addModule("usb_cdc_impl", .{
-        .root_source_file = b.path("../lib/usb/usb_cdc_impl.zig"),
+        .root_source_file = b.path("../lib/usb/usb_cdc_impl_hd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "usbfs", .module = usbfs },
+            .{ .name = "usbhd", .module = usbhd },
             .{ .name = "usb_device", .module = usb_device },
             .{ .name = "usb_cdc", .module = usb_cdc },
             .{ .name = "system_timer", .module = system_timer },
@@ -300,6 +306,9 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "i2c", .module = i2c },
             .{ .name = "spi_memory", .module = spi_memory },
             .{ .name = "i2c_memory", .module = i2c_memory },
+            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "system_timer", .module = system_timer },
         }
     });
 

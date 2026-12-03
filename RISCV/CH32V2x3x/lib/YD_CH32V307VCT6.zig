@@ -1,3 +1,4 @@
+const std = @import("std");
 const gpio = @import("gpio");
 const usart = @import("usart");
 const cpu = @import("cpu");
@@ -10,6 +11,9 @@ const spi = @import("spi");
 const i2c = @import("i2c");
 const spi_memory = @import("spi_memory");
 const i2c_memory = @import("i2c_memory");
+const dma_sender = @import("dma_sender");
+const dma = @import("dma");
+const system_timer = @import("system_timer");
 
 const LED_BLUE_PORT = gpio.gpiob;
 const LED_BLUE_PIN = 4;
@@ -28,6 +32,8 @@ const USART_RX_PIN_MASK = 1 << USART_RX_PIN;
 const USART_RX_PORT = gpio.gpioe;
 //----------------------------------
 pub const USART_INSTANCE = usart.usart4;
+const USART_DMA_CHANNEL = 5 - 1;
+const USART_DMA_INSTANCE = dma.dma2;
 
 const FLASH_SPI_PORT = gpio.gpioa;
 const FLASH_SPI_RX_PIN = 6;
@@ -60,8 +66,13 @@ pub const spi_chip_init: spi_memory.SpiMemoryInit = .{.memory_type = .flash, .ad
 pub const i2c_chip_init: i2c_memory.I2cMemoryInit = .{.address_size = ._2bytes, .write = i2cMemoryWrite, .read = i2cMemoryRead};
 
 var usart_callback: *const fn(u8) void = undefined;
+var dma_sender_instance = dma_sender.DmaSender {
+    .dma_start = &usartDmaStart,
+    .delayms = system_timer.delayms,
+};
 
 fn UART4IRQHandler() callconv(.c) void {
+    @setRuntimeSafety(false);
     if (USART_INSTANCE.statr.rxne) {
         usart_callback(USART_INSTANCE.datar);
     }
@@ -76,16 +87,44 @@ export fn UART4_IRQHandler() callconv(.naked) void {
     );
 }
 
-pub fn initUsart(baud: usize, callback: *const fn(u8) void) void {
+fn DMA2_Channel5IRQHandler() callconv(.c) void {
+    USART_DMA_INSTANCE.clearInterruptFlags5();
+    USART_DMA_INSTANCE.channels[USART_DMA_CHANNEL].cfgr.en = false;
+    dma_sender_instance.dmaDone();
+}
+
+export fn DMA2_Channel5_IRQHandler() callconv(.naked) void {
+    asm volatile(
+        \\ call %[handler_fn]
+        \\ mret
+        :
+        : [handler_fn] "i" (&DMA2_Channel5IRQHandler)
+    );
+}
+
+pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    try dma_sender_instance.init(buffer_size, allocator);
+    rcc.rcc.ahbpcenr.dma2en = true;
+    USART_DMA_INSTANCE.clearInterruptFlags5();
+    USART_DMA_INSTANCE.channels[USART_DMA_CHANNEL].initMemoryToPeripheral8(@intFromPtr(&USART_INSTANCE.datar));
+    pfic.interruptEnable(interrupts.Interrupt.DMA2_Channel5.toU8());
+}
+
+pub fn initUsart(baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
     usart_callback = callback;
     rcc.rcc.apb1pcenr.usart4en = true;
     afio.afio.pcfr2.usart4_rm = 3; // remap to PE0:PE1
     USART_TX_PORT.init(USART_TX_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfAlternatePushPull);
     USART_RX_PORT.bshr = USART_RX_PIN_MASK; // pullup
     USART_RX_PORT.init(USART_RX_PIN_MASK, gpio.GpioCnfInputPullupPulldown);
-    USART_INSTANCE.init(baud, cpu.cpu.current_frequency);
+    USART_INSTANCE.init(baud, cpu.cpu.current_frequency, use_dma);
     pfic.interruptEnable(interrupts.Interrupt.UART4.toU8());
-    usart_writer.usart_writer.writeCharFunc = usartWrite;
+    if (use_dma) {
+        usart_writer.usart_writer.writeCharFunc = usartWrite;
+    } else {
+        usart_writer.usart_writer.writeCharFunc = usartWriteDma;
+        usart_writer.usart_writer.writeFlushFunc = usartFlushDma;
+    }
 }
 
 inline fn initLeds() void {
@@ -168,4 +207,22 @@ pub fn i2cMemoryRead(address: []const u8, read_data: []u8) bool {
         return false;
     };
     return true;
+}
+
+pub fn shellWriteCharDma(byte: u8) void {
+    usartWriteDma(byte);
+    usartFlushDma();
+}
+
+pub fn usartWriteDma(byte: u8) void {
+    dma_sender_instance.sendChar(byte);
+}
+
+pub fn usartFlushDma() void {
+    dma_sender_instance.start();
+}
+
+fn usartDmaStart(data: []const u8) usize {
+    USART_DMA_INSTANCE.channels[USART_DMA_CHANNEL].startTransferMemoryToPeripheral8(data);
+    return data.len;
 }

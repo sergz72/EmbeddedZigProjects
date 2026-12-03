@@ -27,7 +27,7 @@ const shell_init = shell.ShellInit{
     .source_init = &.{
         shell.ShellSourceInit{
             .writer = &usart_writer.usart_writer.writer,
-            .echo_func = board.usartWrite
+            .echo_func = board.shellWriteCharDma
         },
         shell.ShellSourceInit{
             .writer = &usb_writer.usb_writer.writer,
@@ -81,21 +81,17 @@ fn cdcRxCallback(data: []const u8) void {
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
-    const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a, true) catch {
+    usb_cdc_impl.init(&cdcRxCallback, 10240, a) catch {
         while (true){
             system_timer.delayms(100);
             hal.ledToggle();
         }
     };
-    if (!ok) {
-        while (true) {
-            system_timer.delayms(300);
-            hal.ledToggle();
-        }
-    }
 
     usb_writer.usb_writer.writeCharFunc = usb_cdc_impl.txChar;
     usb_writer.usb_writer.writeFlushFunc = usb_cdc_impl.flush;
+
+    board.usartDmaInit(10*1024, a) catch { while (true){} };
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     system_commands.registerCommands(hal.sh) catch { while (true){} };

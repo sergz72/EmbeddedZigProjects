@@ -28,7 +28,18 @@ pub const DmaChannel = extern struct {
     cntr: u32,
     paddr: u32,
     maddr: u32,
-    reserved: u32
+    reserved: u32,
+
+    pub fn initMemoryToPeripheral8(self: *volatile DmaChannel, peripheral_address: u32) void {
+        self.cfgr = DmaChannelCfgr{.dir_from_memory = true, .minc = true, .teie = true, .tcie = true};
+        self.paddr = peripheral_address;
+    }
+
+    pub fn startTransferMemoryToPeripheral8(self: *volatile DmaChannel, data: []const u8) void {
+        self.maddr = @intFromPtr(data.ptr);
+        self.cntr = data.len;
+        self.cfgr.en = true;
+    }
 };
 
 pub const DmaInterruptFlags = bitpack struct(u4) {
@@ -62,7 +73,79 @@ pub const Dma = extern struct {
     intfcr: DmaIntfr,
     channels: [10]DmaChannel,
     extem_intfr: DmaEIntfr,
-    extem_intfcr: DmaEIntfr
+    extem_intfcr: DmaEIntfr,
+
+    pub inline fn clearInterruptFlags1(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch1 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags2(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch2 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags3(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch3 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags4(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch4 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags5(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch5 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags6(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch6 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags7(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch7 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags8(self: *volatile Dma) void {
+        self.intfcr = DmaIntfr{
+            .ch8 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags9(self: *volatile Dma) void {
+        self.extem_intfcr = DmaEIntfr{
+            .ch9 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags10(self: *volatile Dma) void {
+        self.extem_intfcr = DmaEIntfr{
+            .ch10 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags11(self: *volatile Dma) void {
+        self.extem_intfcr = DmaEIntfr{
+            .ch11 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
+
+    pub inline fn clearInterruptFlags12(self: *volatile Dma) void {
+        self.extem_intfcr = DmaEIntfr{
+            .ch12 = DmaInterruptFlags{.gif = true, .tcif = true, .htif = true, .teif = true}
+        };
+    }
 };
 
 pub const dma1: *volatile Dma = @ptrFromInt(DMA1_BASE);
