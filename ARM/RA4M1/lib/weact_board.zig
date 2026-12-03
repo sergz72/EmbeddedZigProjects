@@ -1,3 +1,4 @@
+const std = @import("std");
 const cpu = @import("cpu");
 const system = @import("system");
 const sci = @import("sci");
@@ -7,6 +8,8 @@ const port = @import("port");
 const nvic = @import("nvic");
 const system_timer = @import("system_timer");
 const usart_writer = @import("usart_writer");
+const dma_sender = @import("dma_sender");
+const dmac = @import("dmac");
 
 //P012
 const LED_PIN = 12;
@@ -36,13 +39,11 @@ const UART_PSEL = 5;
 
 var uart_callback: *const fn(u8) void = undefined;
 var uart_interrupt_no: u8 = undefined;
-
-export fn uartHandler() callconv(.c) void {
-    @setRuntimeSafety(false);
-    const data = sci.sci9.rdr;
-    uart_callback(data);
-    icu.interruptFinished(uart_interrupt_no);
-}
+var dma_sender_instance = dma_sender.DmaSender {
+    .dma_start = &usartDmaStart,
+    .delayms = system_timer.delayms,
+};
+var dma_interrupt_no: u8 = undefined;
 
 fn initClocks(frequency: usize) void {
     cpu.prcr.* = cpu.Prcr{.prc0 = true}; // Enable write access to the clock registers
@@ -143,7 +144,12 @@ fn initClocks(frequency: usize) void {
     system_timer.delay_init(system_timer.init_div1);
 }
 
-pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
+pub fn uartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    try dma_sender_instance.init(buffer_size, allocator);
+    dma_interrupt_no = dmac.initMemoryToPeripheral8(0, @intFromPtr(&UART_INSTANCE.tdr), .SCI9_TXI, &dmaHandler);
+}
+
+pub fn initUart(baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
     uart_callback = callback;
     mstp.mstp.mstpcrb.sci9 = false;
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
@@ -153,8 +159,13 @@ pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = false};
     port.pmisc.pwpr = port.PmiscPwpr{.pfswe = false, .b0wi = true};
     sci.sci9.init(baud);
-    uart_interrupt_no = icu.registerInterrupt(.SCI9_RXI, &uartHandler);
-    usart_writer.usart_writer.writeCharFunc = uartWrite;
+    uart_interrupt_no = icu.registerInterrupt(.SCI9_RXI, &uartHandler, false);
+    if (use_dma) {
+        usart_writer.usart_writer.writeCharFunc = usartWriteDma;
+        usart_writer.usart_writer.writeFlushFunc = usartFlushDma;
+    } else {
+        usart_writer.usart_writer.writeCharFunc = uartWrite;
+    }
 }
 
 pub fn init(frequency: usize) void {
@@ -172,4 +183,37 @@ pub fn ledOff() void {
 
 pub fn uartWrite(byte: u8) void {
     UART_INSTANCE.write(byte);
+}
+
+pub fn shellWriteCharDma(byte: u8) void {
+    usartWriteDma(byte);
+    usartFlushDma();
+}
+
+pub fn usartWriteDma(byte: u8) void {
+    dma_sender_instance.sendChar(byte);
+}
+
+pub fn usartFlushDma() void {
+    dma_sender_instance.start();
+}
+
+fn usartDmaStart(data: []const u8) usize {
+    dmac.dmac[0].startTransferMemoryToPeripheral8(data);
+    sci.sci9.enableTie(true);
+    return data.len;
+}
+
+fn dmaHandler() callconv(.c) void {
+    dmac.dmac[0].dmsts = dmac.DmacDmsts{}; // clear interrupt flags
+    sci.sci9.enableTie(false);
+    dma_sender_instance.dmaDone();
+    icu.interruptFinished(dma_interrupt_no);
+}
+
+fn uartHandler() callconv(.c) void {
+    @setRuntimeSafety(false);
+    const data = sci.sci9.rdr;
+    uart_callback(data);
+    icu.interruptFinished(uart_interrupt_no);
 }

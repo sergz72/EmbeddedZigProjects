@@ -38,7 +38,7 @@ export fn SystemInit() callconv(.c) void {
     board.init(48_000_000);
     //initGpt();
     initAgt();
-    board.initUart(115200, &uartCallback);
+    board.initUart(115200, &uartCallback, false);
 }
 
 fn uartCallback(c: u8) void {

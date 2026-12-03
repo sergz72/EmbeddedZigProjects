@@ -2,7 +2,7 @@ const nvic = @import("nvic");
 
 const ICU_BASE: usize = 0x40006000;
 
-const ElcEvent = enum(u8) {
+pub const ElcEvent = enum(u8) {
     NONE                          = 0x0,   // Link disabled
     ICU_IRQ0                      = 0x001, // External pin interrupt 0
     ICU_IRQ1                      = 0x002, // External pin interrupt 1
@@ -204,14 +204,14 @@ pub const IcuIelsr = bitpack struct(u32) {
 };
 
 pub const IcuDelsr = bitpack struct(u32) {
-    iels: ElcEvent = .NONE,
+    dels: ElcEvent = .NONE,
     reserved: u8 = 0,
     ir: bool = false,
     reserved2: u15 = 0
 };
 
 pub const IcuSelsr = bitpack struct(u16) {
-    iels: ElcEvent = .NONE,
+    sels: ElcEvent = .NONE,
     reserved: u8 = 0
 };
 
@@ -244,16 +244,16 @@ pub const Icu = extern struct {
     ielsr: [32]IcuIelsr
 };
 
-extern var handler_table: [32]*const fn() callconv(.c) void;
+extern var handler_table: [48]*const fn() callconv(.c) void;
 var next_interrupt: u8 = 0;
 
-pub fn registerInterrupt(event: ElcEvent, handler: *const fn() callconv(.c) void) u8 {
+pub fn registerInterrupt(event: ElcEvent, handler: *const fn() callconv(.c) void, dtce: bool) u8 {
     @setRuntimeSafety(false);
     if (next_interrupt < 32) {
         const current_interrupt = next_interrupt; 
-        handler_table[next_interrupt] = handler;
+        handler_table[next_interrupt+16] = handler;
         next_interrupt += 1;
-        icu.ielsr[current_interrupt] = IcuIelsr{.iels = event};
+        icu.ielsr[current_interrupt] = IcuIelsr{.iels = event, .dtce = dtce};
         nvic.enableInterrupt(current_interrupt);
         return current_interrupt;
     }
@@ -263,6 +263,11 @@ pub fn registerInterrupt(event: ElcEvent, handler: *const fn() callconv(.c) void
 pub inline fn interruptFinished(interrupt_no: u8) void {
     @setRuntimeSafety(false);
     icu.ielsr[interrupt_no].ir = false;
+}
+
+pub inline fn dmaInterruptFinished(dmac_no: u2) void {
+    @setRuntimeSafety(false);
+    icu.delsr[dmac_no].ir = false;
 }
 
 pub const icu: *volatile Icu = @ptrFromInt(ICU_BASE);

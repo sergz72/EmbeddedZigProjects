@@ -67,6 +67,16 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dmac = b.addModule("dmac", .{
+        .root_source_file = b.path("../lib/dmac.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "system", .module = system },
+            .{ .name = "icu", .module = icu }
+        },
+    });
+
     const system_timer = b.addModule("system_timer", .{
         .root_source_file = b.path("../../lib/system_timer.zig"),
         .target = target,
@@ -88,6 +98,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/weact_board.zig"),
         .target = target,
@@ -102,6 +118,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "sci", .module = sci },
             .{ .name = "mstp", .module = mstp },
             .{ .name = "usart_writer", .module = usart_writer },
+            .{ .name = "dmac", .module = dmac },
+            .{ .name = "dma_sender", .module = dma_sender }
         },
     });
 
@@ -131,7 +149,20 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "mstp", .module = mstp },
             .{ .name = "shell", .module = shell },
             .{ .name = "scb", .module = scb },
+            .{ .name = "dmac", .module = dmac },
         },
+    });
+
+    const system_commands = b.addModule("system_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/system_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "allocator", .module = allocator },
+            .{ .name = "hal", .module = hal },
+            .{ .name = "system_timer", .module = system_timer },
+        }
     });
 
     const cac_commands = b.addModule("cac_commands", .{
@@ -156,7 +187,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "usart_writer", .module = usart_writer },
                 .{ .name = "allocator", .module = allocator },
                 .{ .name = "shell", .module = shell },
-                .{ .name = "cac_commands", .module = cac_commands }
+                .{ .name = "cac_commands", .module = cac_commands },
+                .{ .name = "system_commands", .module = system_commands }
             },
         }),
     });

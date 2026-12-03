@@ -7,6 +7,7 @@ const mstp = @import("mstp");
 const board = @import("board");
 const shell = @import("shell");
 const scb = @import("scb");
+const dmac = @import("dmac");
 
 pub var timer_interrupt: bool = undefined;
 var timer_interrupt_no: u8 = undefined;
@@ -24,13 +25,14 @@ fn initAgt() void {
     timer_interrupt = false;
     agt.agt[0].agt = 32768 - 1;
     agt.agt[0].agtmr1 = agt.AgtMr1{.tck = .agtlclk};
-    timer_interrupt_no = icu.registerInterrupt(.AGT0_INT, &timerHandler);
+    timer_interrupt_no = icu.registerInterrupt(.AGT0_INT, &timerHandler, false);
 }
 
 export fn SystemInit() callconv(.c) void {
     board.init(48000000);
     initAgt();
-    board.initUart(115200, &usartCallback);
+    dmac.init();
+    board.initUart(115200, &usartCallback, true);
     mstp.mstp.mstpcrc.cac = false;
 }
 
@@ -39,7 +41,7 @@ fn usartCallback(data: u8) void {
 }
 
 pub fn reboot() void {
-    scb.scb.reboot();
+    scb.reboot();
 }
 
 pub fn wdtReset() void {

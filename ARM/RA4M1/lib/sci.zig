@@ -239,6 +239,10 @@ pub const Sci = extern struct {
         }
         self.tdr = byte;
     }
+
+    pub inline fn enableTie(self: *volatile Sci, enable: bool) void {
+        self.scr.tie = enable;
+    }
 };
 
 pub const sci0: *volatile Sci = @ptrFromInt(SCI0_BASE);

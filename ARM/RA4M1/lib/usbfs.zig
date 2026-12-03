@@ -389,11 +389,10 @@ pub fn preInit() void {
     ep0Reset();
 }
 
-pub fn init() void {
+pub fn init(handler: *const fn() callconv(.c) void) u8 {
     usbfs.intenb0 = UsbfsIntenb0{.dvse = true, .ctre = true, .brdye = true, .bempe = true};
     usbfs.syscfg = UsbfsSyscfg{.scke = true, .usbe = true, .dprpu = true};
-    icu.icu.ielsr[1] = icu.IcuIelsr{.iels = .USBFS};
-    nvic.enableInterrupt(1);
+    return icu.registerInterrupt(.USBFS, handler);
 }
 
 pub fn ep0Reset() void {

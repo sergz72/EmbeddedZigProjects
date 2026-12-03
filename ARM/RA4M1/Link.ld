@@ -102,6 +102,12 @@ SECTIONS
     PROVIDE_HIDDEN (__fini_array_end = .);
   } >FLASH
 
+  .handler_remap (NOLOAD):
+  {
+    . = ALIGN(128);
+    KEEP(*(.handler_remap))
+  } > RAM
+
   /* provide some necessary symbols for initialized data */
   _sidata = LOADADDR(.data);
   .data :
@@ -118,7 +124,7 @@ SECTIONS
 
   /* provide some necessary symbols for uninitialized data */
   . = ALIGN(4);
-  .bss :
+  .bss (NOLOAD):
   {
     . = ALIGN(4);
     /* the symbol '_sbss' will be defined at the bss section start */
@@ -136,7 +142,7 @@ SECTIONS
   PROVIDE( _end = _ebss);
   PROVIDE( end = . );
 
-  .stack ORIGIN(RAM) + LENGTH(RAM) - __stack_size :
+  .stack ORIGIN(RAM) + LENGTH(RAM) - __stack_size (NOLOAD):
   {
       PROVIDE( _heap_end = . );
       . = ALIGN(4);

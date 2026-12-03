@@ -3,6 +3,7 @@ const board = @import("board");
 const shell = @import("shell");
 const allocator = @import("allocator");
 const cac_commands = @import("cac_commands");
+const system_commands = @import("system_commands");
 const usart_writer = @import("usart_writer");
 
 const shell_init = shell.ShellInit{
@@ -14,7 +15,7 @@ const shell_init = shell.ShellInit{
     .source_init = &.{
         shell.ShellSourceInit{
             .writer = &usart_writer.usart_writer.writer,
-            .echo_func = board.uartWrite
+            .echo_func = board.shellWriteCharDma
         },
     }
 };
@@ -22,7 +23,10 @@ const shell_init = shell.ShellInit{
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
+    board.uartDmaInit(1024, a) catch { while (true){} };
+
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
+    system_commands.registerCommands(hal.sh) catch { while (true){} };
     cac_commands.registerCommands(hal.sh) catch { while (true){} };
 
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
