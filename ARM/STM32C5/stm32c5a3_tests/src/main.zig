@@ -5,6 +5,7 @@ const allocator = @import("allocator");
 const usart_writer = @import("usart_writer");
 const usb_writer = @import("usb_writer");
 const system_commands = @import("system_commands");
+const aes = @import("aes");
 const flash_commands = @import("flash_commands");
 const board = @import("board");
 const usb_cdc_impl = @import("usb_cdc_impl");
@@ -18,6 +19,7 @@ const scd4x_commands = @import("scd4x_commands");
 const rng = @import("rng");
 const crc = @import("crc");
 const rtc_commands = @import("rtc_commands");
+const aes_commands = @import("aes_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -48,6 +50,16 @@ const crc_generators: crc_commands.Generators = .{
     .crc32 = &crc32
 };
 
+const aes_engines: aes_commands.Engines = .{
+    .gen_random = &trngGen,
+    .implementations = &.{
+        .{
+            .encrypt = &aesEncrypt,
+            .decrypt = &aesDecrypt
+        }
+    }
+};
+
 fn crc32(data:[]const u8) u32 {
     return crc.crc32(data);
 }
@@ -58,6 +70,43 @@ fn trngGen(data: []u32) bool {
 
 fn trngInit(seed: usize) void {
     _ = seed;
+}
+
+fn aesEncrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
+    if (iv.len != 16 or in.len == 0 or in.len != out.len or in.len & 0x0F != 0 or out.len & 0x0F != 0) {
+        return false;
+    }
+    aes.initWithKey(.cbc, .encryption, key) catch {
+        return false;
+    };
+    aes.setIv(iv) catch {
+        return false;
+    };
+    aes.processBlocks(in, out) catch {
+        return false;
+    };
+    return true;
+}
+
+fn aesDecrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
+    if (iv.len != 16 or in.len == 0 or in.len != out.len or in.len & 0x0F != 0 or out.len & 0x0F != 0) {
+        return false;
+    }
+    aes.initWithKey(.cbc, .key_derivation, key) catch {
+        return false;
+    };
+    aes.enable();
+    aes.waitCCF() catch {
+        return false;
+    };
+    aes.setIv(iv) catch {
+        return false;
+    };
+    aes.setMode(.decryption);
+    aes.processBlocks(in, out) catch {
+        return false;
+    };
+    return true;
 }
 
 fn cdcWriteChar(c: u8) void {
@@ -91,6 +140,7 @@ export fn main() callconv(.c) noreturn {
     veml7700_commands.registerCommands(hal.sh, &hal.veml_device) catch { while (true){} };
     scd4x_commands.registerCommands(hal.sh, &hal.scd_device) catch { while (true){} };
     rtc_commands.registerCommands(hal.sh) catch { while (true){} };
+    aes_commands.registerCommands(hal.sh, &aes_engines) catch { while (true){} };
 
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
 

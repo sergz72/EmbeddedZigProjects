@@ -60,6 +60,7 @@ export fn SystemInit() callconv(.c) void {
     initTimer();
     rng.init();
     rcc.rcc.ahb1enr.crcen = true;
+    rcc.rcc.ahb2enr.aesen = true;
     board.initArduinoI2c();
     board.initArduinoSPI(1000000, .full_duplex);
     rtc.init(.low, RTC_TIMEOUT) catch { while (true){} };

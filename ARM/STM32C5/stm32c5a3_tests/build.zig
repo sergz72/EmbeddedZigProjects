@@ -117,6 +117,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const aes = b.addModule("aes", .{
+        .root_source_file = b.path("../lib/aes.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const interrupts = b.addModule("interrupts", .{
         .root_source_file = b.path("../lib/interrupts.zig"),
         .target = target,
@@ -398,6 +404,16 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const aes_commands = b.addModule("aes_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/aes_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "utils", .module = utils }
+        }
+    });
+
     const exe = b.addExecutable(.{
         .name = "stm32c5a3_tests.elf",
         .root_module = b.createModule(.{
@@ -424,7 +440,9 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "crc", .module = crc },
                 .{ .name = "scd4x_commands", .module = scd4x_commands },
                 .{ .name = "veml7700_commands", .module = veml7700_commands },
-                .{ .name = "rtc_commands", .module = rtc_commands }
+                .{ .name = "rtc_commands", .module = rtc_commands },
+                .{ .name = "aes", .module = aes },
+                .{ .name = "aes_commands", .module = aes_commands }
             },
         }),
     });
