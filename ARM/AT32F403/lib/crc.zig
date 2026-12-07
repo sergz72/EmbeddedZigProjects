@@ -29,37 +29,37 @@ pub const Crc = extern struct {
     ctrl: CrcCtrl,
     reserved: u32,
     idt: u32,
-
-    pub fn reset(self: *volatile Crc) void {
-        self.ctrl.rst = true;
-    }
-
-    pub fn crc32(self: *volatile Crc, data: []const u8) u32 {
-        self.reset();
-        self.ctrl = CrcCtrl{};
-        var idx: usize = 0;
-        var l = data.len;
-        while (l != 0) {
-            if (l >= 4) {
-                const d: u32 = std.mem.readInt(u32, data[idx..][0..4], .big);
-                self.dt.w = d;
-                l -= 4;
-                idx += 4;
-                continue;
-            }
-            if (l >= 2) {
-                const d: u16 = std.mem.readInt(u16, data[idx..][0..2], .big);
-                self.dt.h = d;
-                l -= 2;
-                idx += 2;
-                continue;
-            }
-            self.dt.b = data[idx];
-            l = 0;
-        }
-        return self.dt.w;
-    }
 };
+
+pub fn reset() void {
+    crc.ctrl.rst = true;
+}
+
+pub fn crc32(data: []const u8) u32 {
+    reset();
+    crc.ctrl = CrcCtrl{};
+    var idx: usize = 0;
+    var l = data.len;
+    while (l != 0) {
+        if (l >= 4) {
+            const d: u32 = std.mem.readInt(u32, data[idx..][0..4], .big);
+            crc.dt.w = d;
+            l -= 4;
+            idx += 4;
+            continue;
+        }
+        if (l >= 2) {
+            const d: u16 = std.mem.readInt(u16, data[idx..][0..2], .big);
+            crc.dt.h = d;
+            l -= 2;
+            idx += 2;
+            continue;
+        }
+        crc.dt.b = data[idx];
+        l = 0;
+    }
+    return crc.dt.w;
+}
 
 pub const crc: *volatile Crc = @ptrFromInt(CRC_BASE);
 

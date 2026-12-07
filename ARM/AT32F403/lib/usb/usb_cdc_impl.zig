@@ -21,28 +21,28 @@ var dma_sender_instance = dma_sender.DmaSender {
 
 fn endpointStatus(endpoint: u8) usb_device.EndpointStatus {
     return switch (endpoint) {
-        0x80 + usb_cdc.INTERRUPT_ENDPOINT => usbfs.usbfs.getEndpointTxStatus(usb_cdc.INTERRUPT_ENDPOINT),
-        usb_cdc.DATA_IN_ENDPOINT => usbfs.usbfs.getEndpointRxStatus(usb_cdc.DATA_IN_ENDPOINT),
-        0x80 + usb_cdc.DATA_OUT_ENDPOINT => usbfs.usbfs.getEndpointTxStatus(usb_cdc.DATA_OUT_ENDPOINT),
+        0x80 + usb_cdc.INTERRUPT_ENDPOINT => usbfs.getEndpointTxStatus(usb_cdc.INTERRUPT_ENDPOINT),
+        usb_cdc.DATA_IN_ENDPOINT => usbfs.getEndpointRxStatus(usb_cdc.DATA_IN_ENDPOINT),
+        0x80 + usb_cdc.DATA_OUT_ENDPOINT => usbfs.getEndpointTxStatus(usb_cdc.DATA_OUT_ENDPOINT),
         else => .invalid_request
     };
 }
 
 fn haltEp(endpoint: u8, halt: bool) bool {
     switch (endpoint) {
-        0x80 + usb_cdc.INTERRUPT_ENDPOINT => usbfs.usbfs.haltEndpointTx(usb_cdc.INTERRUPT_ENDPOINT, halt),
-        usb_cdc.DATA_IN_ENDPOINT => usbfs.usbfs.haltEndpointRx(usb_cdc.DATA_IN_ENDPOINT, halt),
-        0x80 + usb_cdc.DATA_OUT_ENDPOINT => usbfs.usbfs.haltEndpointTx(usb_cdc.DATA_OUT_ENDPOINT, halt),
+        0x80 + usb_cdc.INTERRUPT_ENDPOINT => usbfs.haltEndpointTx(usb_cdc.INTERRUPT_ENDPOINT, halt),
+        usb_cdc.DATA_IN_ENDPOINT => usbfs.haltEndpointRx(usb_cdc.DATA_IN_ENDPOINT, halt),
+        0x80 + usb_cdc.DATA_OUT_ENDPOINT => usbfs.haltEndpointTx(usb_cdc.DATA_OUT_ENDPOINT, halt),
         else => return false
     }
     return true;
 }
 
 fn epReset() void {
-    usbfs.usbfs.epReset(usb_cdc.DATA_IN_ENDPOINT, .valid, .disabled, .bulk);
-    usbfs.usbfs.epReset(usb_cdc.INTERRUPT_ENDPOINT, .disabled, .nak, .interrupt);
+    usbfs.epReset(usb_cdc.DATA_IN_ENDPOINT, .valid, .disabled, .bulk);
+    usbfs.epReset(usb_cdc.INTERRUPT_ENDPOINT, .disabled, .nak, .interrupt);
     usbfs.usbfs_buffer.setEndpointTxLength(usb_cdc.INTERRUPT_ENDPOINT, 0);
-    usbfs.usbfs.epReset(usb_cdc.DATA_OUT_ENDPOINT, .disabled, .nak, .bulk);
+    usbfs.epReset(usb_cdc.DATA_OUT_ENDPOINT, .disabled, .nak, .bulk);
     usbfs.usbfs_buffer.setEndpointTxLength(usb_cdc.DATA_OUT_ENDPOINT, 0);
 }
 
@@ -50,14 +50,14 @@ pub fn init(callback: *const fn (data: []const u8) void, buffer_size: usize,
                 allocator: std.mem.Allocator) error{OutOfMemory}!bool {
     try dma_sender_instance.init(buffer_size, allocator);
     rx_callback = callback;
-    if (!usbfs.usbfs.devicePreinit()) {
+    if (!usbfs.devicePreinit()) {
         return false;
     }
     usbfs.usbfs_buffer.enableEndpoint(usb_cdc.INTERRUPT_ENDPOINT, false, true);
     usbfs.usbfs_buffer.enableEndpoint(usb_cdc.DATA_IN_ENDPOINT, true, false);
     usbfs.usbfs_buffer.enableEndpoint(usb_cdc.DATA_OUT_ENDPOINT, false, true);
     epReset();
-    usbfs.usbfs.deviceInit();
+    usbfs.deviceInit();
     return true;
 }
 
@@ -66,12 +66,21 @@ pub fn tx(data: []const u8) void {
     dma_sender_instance.start();
 }
 
+pub fn txChar(c: u8) void {
+    dma_sender_instance.sendChar(c);
+    dma_sender_instance.start();
+}
+
+pub fn flush() void {
+    dma_sender_instance.start();
+}
+
 fn usbDmaStart(data: []const u8) usize {
     if (data.len <= usb_device.USB_FS_MAX_PACKET_SIZE) {
-        usbfs.usbfs.tx(usb_cdc.DATA_OUT_ENDPOINT, data);
+        usbfs.tx(usb_cdc.DATA_OUT_ENDPOINT, data);
         return data.len;
     } else {
-        usbfs.usbfs.tx(usb_cdc.DATA_OUT_ENDPOINT, data[0..usb_device.USB_FS_MAX_PACKET_SIZE]);
+        usbfs.tx(usb_cdc.DATA_OUT_ENDPOINT, data[0..usb_device.USB_FS_MAX_PACKET_SIZE]);
         return usb_device.USB_FS_MAX_PACKET_SIZE;
     }
 }
@@ -93,24 +102,24 @@ export fn USBFS_L_CAN1_RX0_IRQHandler() callconv(.c) void {
                     usb_device.copyFromPMA1632(@ptrCast(&usbfs.ep0_buffer), usbfs.pma_buffers_rx[0], 8);
                     const result = device.setup(@ptrCast(&usbfs.ep0_buffer));
                     if (result.tx) |tx_data| {
-                        usbfs.usbfs.tx(usb_cdc.CONTROL_ENDPOINT, tx_data);
+                        usbfs.tx(usb_cdc.CONTROL_ENDPOINT, tx_data);
                     }
                     if (result.invalid_request) {
-                        usbfs.usbfs.setEndpointTxStatus(usb_cdc.CONTROL_ENDPOINT, .stall);
+                        usbfs.setEndpointTxStatus(usb_cdc.CONTROL_ENDPOINT, .stall);
                     }
-                    usbfs.usbfs.setEndpointRxStatus(usb_cdc.CONTROL_ENDPOINT, .valid);
+                    usbfs.setEndpointRxStatus(usb_cdc.CONTROL_ENDPOINT, .valid);
                 } else {
                     switch (endpoint) {
                         usb_cdc.CONTROL_ENDPOINT => {
                             if (device.outPacket()) {
-                                usbfs.usbfs.txZeroPacket(usb_cdc.CONTROL_ENDPOINT);
+                                usbfs.txZeroPacket(usb_cdc.CONTROL_ENDPOINT);
                             }
                         },
                         usb_cdc.DATA_IN_ENDPOINT => {
                             const rx_length = usbfs.usbfs_buffer.getEndpointRxLength(usb_cdc.DATA_IN_ENDPOINT);
                             usb_device.copyFromPMA1632(@ptrCast(&in_buffer), usbfs.pma_buffers_rx[usb_cdc.DATA_IN_ENDPOINT], rx_length);
                             rx_callback(in_buffer[0..rx_length]);
-                            usbfs.usbfs.setEndpointRxStatus(usb_cdc.DATA_IN_ENDPOINT, .valid);
+                            usbfs.setEndpointRxStatus(usb_cdc.DATA_IN_ENDPOINT, .valid);
                         },
                         else => {}
                     }
@@ -122,12 +131,12 @@ export fn USBFS_L_CAN1_RX0_IRQHandler() callconv(.c) void {
                     usb_cdc.CONTROL_ENDPOINT => {
                         const result = device.inPacket();
                         if (result.tx) |tx_data| {
-                            usbfs.usbfs.tx(usb_cdc.CONTROL_ENDPOINT, tx_data);
+                            usbfs.tx(usb_cdc.CONTROL_ENDPOINT, tx_data);
                         }
                         if (result.set_address != 0) {
-                            usbfs.usbfs.setAddress(result.set_address);
+                            usbfs.setAddress(result.set_address);
                         }
-                        usbfs.usbfs.setEndpointRxStatus(usb_cdc.CONTROL_ENDPOINT, .valid);
+                        usbfs.setEndpointRxStatus(usb_cdc.CONTROL_ENDPOINT, .valid);
                     },
                     usb_cdc.DATA_OUT_ENDPOINT => {
                         dma_sender_instance.dmaDone();
@@ -145,8 +154,8 @@ export fn USBFS_L_CAN1_RX0_IRQHandler() callconv(.c) void {
         return;
     }
     if (istr.rst) {
-        usbfs.usbfs.setAddress(0);
-        usbfs.usbfs.ep0Reset();
+        usbfs.setAddress(0);
+        usbfs.ep0Reset();
         epReset();
         usbfs.usbfs.intsts.rst = false;
         return;

@@ -278,106 +278,106 @@ pub const Crm = extern struct {
     misc3: CrmMisc3,
     reserved3: u32,
     intmap: u32,
-
-    pub fn getResetCause(self: *volatile Crm) []const u8 {
-        const sts = self.ctrlsts;
-        self.ctrlsts.rstfc = true; // Clear reset flags after reading
-        if (sts.lprstf) return "Low Power Reset";
-        if (sts.wwdtrstf) return "WWDT Reset";
-        if (sts.wdtrstf) return "WDT Reset";
-        if (sts.swrstf) return "Software Reset";
-        if (sts.porrstf) return "POR Reset";
-        if (sts.nrstf) return "NRST Reset";
-        return "Unknown Reset Cause";
-    }
-
-    pub fn rtcEnable(self: *volatile Crm) void {
-        self.bpdc.lexten = true;
-        while (!self.bpdc.lextstbl) {
-            asm volatile ("nop");
-        }
-        self.bpdc.rtcsel = .lext;
-        self.bpdc.rtcen = true;
-    }
-
-    pub fn usbFsClkConfig(self: *volatile Crm) bool {
-        switch (cpu.cpu.current_frequency) {
-            192000000 => {
-                self.cfg.usbdiv_h = 1;
-                self.cfg.usbdiv_l = 2;
-                return true;
-            },
-            168000000 => {
-                self.cfg.usbdiv_h = 1;
-                self.cfg.usbdiv_l = 0;
-                return true;
-            },
-            144000000 => {
-                self.cfg.usbdiv_h = 1;
-                self.cfg.usbdiv_l = 1;
-                return true;
-            },
-            120000000 => {
-                self.cfg.usbdiv_h = 0;
-                self.cfg.usbdiv_l = 2;
-                return true;
-            },
-            96000000 => {
-                self.cfg.usbdiv_h = 0;
-                self.cfg.usbdiv_l = 3;
-                return true;
-            },
-            72000000 => {
-                self.cfg.usbdiv_h = 0;
-                self.cfg.usbdiv_l = 0;
-                return true;
-            },
-            48000000 => {
-                self.cfg.usbdiv_h = 0;
-                self.cfg.usbdiv_l = 1;
-                return true;
-            },
-            else => return false
-        }
-    }
-
-    fn hextOn(self: *volatile Crm) void {
-        self.ctrl.hexten = true;
-        while (!self.ctrl.hextstbl) {
-            asm volatile ("nop");
-        }
-    }
-
-    fn pllOn(self: *volatile Crm) void {
-        self.ctrl.pllen = true;
-        while (!self.ctrl.pllstbl) {
-            asm volatile ("nop");
-        }
-        self.cfg.sclksel = .pll;
-        while (self.cfg.sclksts != .pll) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn setSystemClockToHSE(self: *volatile Crm) void {
-        self.hextOn();
-        self.cfg.sclksel = .hse;
-        while (self.cfg.sclksts != .hse) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn setSystemClockTo48MHz(self: *volatile Crm) void {
-        self.hextOn();
-        self.cfg.pllhextdiv = false;
-        self.cfg.pllrcs = true;
-        self.cfg.pllrange = false;
-        self.cfg.pllmult_h = 0;
-        self.cfg.pllmult_l = 4; // MUL6 - 8MHz * 6 = 48MHz
-        self.pllOn();
-        cpu.cpu.setAll(48000000);
-    }
 };
+
+pub fn getResetCause() []const u8 {
+    const sts = crm.ctrlsts;
+    crm.ctrlsts.rstfc = true; // Clear reset flags after reading
+    if (sts.lprstf) return "Low Power Reset";
+    if (sts.wwdtrstf) return "WWDT Reset";
+    if (sts.wdtrstf) return "WDT Reset";
+    if (sts.swrstf) return "Software Reset";
+    if (sts.porrstf) return "POR Reset";
+    if (sts.nrstf) return "NRST Reset";
+    return "Unknown Reset Cause";
+}
+
+pub fn rtcEnable() void {
+    crm.bpdc.lexten = true;
+    while (!crm.bpdc.lextstbl) {
+        asm volatile ("nop");
+    }
+    crm.bpdc.rtcsel = .lext;
+    crm.bpdc.rtcen = true;
+}
+
+pub fn usbFsClkConfig() bool {
+    switch (cpu.cpu.current_frequency) {
+        192000000 => {
+            crm.cfg.usbdiv_h = 1;
+            crm.cfg.usbdiv_l = 2;
+            return true;
+        },
+        168000000 => {
+            crm.cfg.usbdiv_h = 1;
+            crm.cfg.usbdiv_l = 0;
+            return true;
+        },
+        144000000 => {
+            crm.cfg.usbdiv_h = 1;
+            crm.cfg.usbdiv_l = 1;
+            return true;
+        },
+        120000000 => {
+            crm.cfg.usbdiv_h = 0;
+            crm.cfg.usbdiv_l = 2;
+            return true;
+        },
+        96000000 => {
+            crm.cfg.usbdiv_h = 0;
+            crm.cfg.usbdiv_l = 3;
+            return true;
+        },
+        72000000 => {
+            crm.cfg.usbdiv_h = 0;
+            crm.cfg.usbdiv_l = 0;
+            return true;
+        },
+        48000000 => {
+            crm.cfg.usbdiv_h = 0;
+            crm.cfg.usbdiv_l = 1;
+            return true;
+        },
+        else => return false
+    }
+}
+
+fn hextOn() void {
+    crm.ctrl.hexten = true;
+    while (!crm.ctrl.hextstbl) {
+        asm volatile ("nop");
+    }
+}
+
+fn pllOn() void {
+    crm.ctrl.pllen = true;
+    while (!crm.ctrl.pllstbl) {
+        asm volatile ("nop");
+    }
+    crm.cfg.sclksel = .pll;
+    while (crm.cfg.sclksts != .pll) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn setSystemClockToHSE() void {
+    hextOn();
+    crm.cfg.sclksel = .hse;
+    while (crm.cfg.sclksts != .hse) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn setSystemClockTo48MHz() void {
+    hextOn();
+    crm.cfg.pllhextdiv = false;
+    crm.cfg.pllrcs = true;
+    crm.cfg.pllrange = false;
+    crm.cfg.pllmult_h = 0;
+    crm.cfg.pllmult_l = 4; // MUL6 - 8MHz * 6 = 48MHz
+    pllOn();
+    cpu.setAll(48000000);
+}
 
 pub const crm: *volatile Crm = @ptrFromInt(CRM_BASE);
 

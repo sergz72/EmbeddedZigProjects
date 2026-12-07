@@ -94,6 +94,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const bpr = b.addModule("bpr", .{
         .root_source_file = b.path("../lib/bpr.zig"),
         .target = target,
@@ -346,6 +352,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const usb_writer = b.addModule("usb_writer", .{
+        .root_source_file = b.path("../../../common_lib/usb_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const hal = b.addModule("hal", .{
         .root_source_file = b.path("src/hal.zig"),
         .target = target,
@@ -371,7 +383,9 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "shell", .module = shell },
             .{ .name = "scb", .module = scb },
             .{ .name = "wdt", .module = wdt },
-            .{ .name = "rtc", .module = rtc }
+            .{ .name = "rtc", .module = rtc },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "dma_sender", .module = dma_sender },
         },
     });
 
@@ -434,7 +448,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "crc", .module = crc },
                 .{ .name = "allocator", .module = allocator },
                 .{ .name = "usart_writer", .module = usart_writer },
-                .{ .name = "usb_cdc_impl", .module = usb_cdc_impl }
+                .{ .name = "usb_cdc_impl", .module = usb_cdc_impl },
+                .{ .name = "usb_writer", .module = usb_writer }
             },
         }),
     });

@@ -19,7 +19,7 @@ const date_set_command = shell.ShellCommand{
 
 fn dateGetHandler(parameters: shell.ShellHandlerParameters) std.Io.Writer.Error!isize {
     var rtc_data: generic_rtc.RtcData = undefined;
-    rtc.rtc.getTime(&rtc_data);
+    rtc.getTime(&rtc_data);
     try parameters.writer.print("{d}.{s}.{d:0>2} {d}:{d:0>2}:{d:0>2} weekday={s} yday={d}\n", .{
         rtc_data.day, @tagName(rtc_data.month), rtc_data.year, rtc_data.hours, rtc_data.minutes,
         rtc_data.seconds, @tagName(rtc_data.wday), rtc_data.yday
@@ -61,7 +61,7 @@ fn dateSetHandler(parameters: shell.ShellHandlerParameters) std.Io.Writer.Error!
         try parameters.writer.print("{s}\n", .{ @errorName(err) });
         return 9;
     };
-    rtc.rtc.setTime(&rtc_data) catch |err| {
+    rtc.setTime(&rtc_data) catch |err| {
         try parameters.writer.print("{s}\n", .{ @errorName(err)});
         return 10;
     };

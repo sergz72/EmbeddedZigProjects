@@ -29,23 +29,23 @@ pub const Wdt = extern struct {
     div: WdtDiv,
     rld: u32,
     sts: WdtSts,
-
-    pub fn init(self: *volatile Wdt, interval_ms: usize) bool {
-        const rld = interval_ms * 1000 / (128000000/cpu.LICK_FREQUENCY);
-        if (rld == 0 or rld > 4095) {
-            return false;
-        }
-        self.cmd = WdtCommand.unlock;
-        self.div = .div128;
-        self.rld = @truncate(rld);
-        self.cmd = WdtCommand.enable;
-        return true;
-    }
-
-    pub fn reload(self: *volatile Wdt) void {
-        self.cmd = WdtCommand.reload_counter;
-    }
 };
+
+pub fn init(interval_ms: usize) bool {
+    const rld = interval_ms * 1000 / (128000000/cpu.LICK_FREQUENCY);
+    if (rld == 0 or rld > 4095) {
+        return false;
+    }
+    wdt.cmd = WdtCommand.unlock;
+    wdt.div = .div128;
+    wdt.rld = @truncate(rld);
+    wdt.cmd = WdtCommand.enable;
+    return true;
+}
+
+pub fn reload() void {
+    wdt.cmd = WdtCommand.reload_counter;
+}
 
 pub const wdt: *volatile Wdt = @ptrFromInt(WDT_BASE);
 

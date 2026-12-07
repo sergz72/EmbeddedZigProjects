@@ -20,6 +20,8 @@ const scb = @import("scb");
 const wdt = @import("wdt");
 const iomux = @import("iomux");
 const rtc = @import("rtc");
+const dma_sender = @import("dma_sender");
+const dma = @import("dma");
 
 const LED_PIN = 13;
 const LED_PIN_MASK: u16 = 1 << LED_PIN;
@@ -120,6 +122,10 @@ pub var bme_device: bme.BME280 = .{
     .i2c_write = bmeWrite,
     .delayms = system_timer.delayms
 };
+var dma_sender_instance = dma_sender.DmaSender {
+    .dma_start = &usartDmaStart,
+    .delayms = system_timer.delayms,
+};
 
 const tsl_init: tsl.TSL2591Init = .{
     .i2c_read8 = tslRead8,
@@ -145,7 +151,7 @@ export fn TMR6_GLOBAL_IRQHandler() callconv(.c) void {
 
 export fn USART1_IRQHandler() callconv(.c) void {
     if (USART_INSTANCE.sts.rdbf) {
-        sh.processChar(@truncate(USART_INSTANCE.dt));
+        sh.processChar(0, @truncate(USART_INSTANCE.dt));
     }
 }
 
@@ -153,17 +159,30 @@ inline fn initTimer() void {
     TIMER_INSTANCE.div = @truncate(cpu.cpu.current_frequency / 10000 - 1);
     TIMER_INSTANCE.pr = 10000 - 1; //1 second interval
     TIMER_INSTANCE.iden = tmr.TmrIden{.ovfien = true};
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.TMR6_GLOBAL.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.TMR6_GLOBAL.toU8());
     timer_interrupt = false;
 }
 
-inline fn initUsart() void {
+pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    try dma_sender_instance.init(buffer_size, allocator);
+    crm.crm.ahben.dma1en = true;
+    dma.dma1.init();
+    dma.dma1.initMemoryToPeripheral8(._1, @intFromPtr(&USART_INSTANCE.dt), .usart1_tx);
+    nvic.enableInterrupt(interrupts.Interrupt.DMA1_Channel1.toU8());
+}
+
+inline fn initUsart(use_dma: bool) void {
     USART_PORT.init(USART_TX_PIN_MASK, USART_TX_PIN_INIT);
     USART_PORT.setPins(USART_RX_PIN_MASK);
     USART_PORT.init(USART_RX_PIN_MASK, USART_RX_PIN_INIT);
-    USART_INSTANCE.init(115200, cpu.cpu.current_frequency);
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.USART1.toU8());
-    usart_writer.usart_writer.writeCharFunc = usartWrite;
+    USART_INSTANCE.init(115200, cpu.cpu.current_frequency, use_dma);
+    nvic.enableInterrupt(interrupts.Interrupt.USART1.toU8());
+    if (use_dma) {
+        usart_writer.usart_writer.writeCharFunc = usartWriteDma;
+        usart_writer.usart_writer.writeFlushFunc = usartFlushDma;
+    } else {
+        usart_writer.usart_writer.writeCharFunc = usartWrite;
+    }
 }
 
 inline fn initI2c() void {
@@ -189,7 +208,7 @@ inline fn initCC1101() void {
 }
 
 export fn SystemInit() callconv(.c) void {
-    crm.crm.setSystemClockTo48MHz();
+    crm.setSystemClockTo48MHz();
     led_state = false;
     system_timer.delay_init(system_timer.init_div8);
     crm.crm.ahben = crm.CrmAhbEn{.crcen = true};
@@ -198,12 +217,12 @@ export fn SystemInit() callconv(.c) void {
     iomux.iomux.remap = iomux.IomuxRemap{.usart1_mux = true, .i2c1_mux = true};
     LED_PORT.init(LED_PIN_MASK, LED_INIT);
     initTimer();
-    initUsart();
+    initUsart(true);
     initI2c();
     initSpi();
     initCC1101();
-    rtc.rtc.init();
-    if (!wdt.wdt.init(10000)) {
+    rtc.init();
+    if (!wdt.init(10000)) {
         while (true) {}
     }
 }
@@ -369,26 +388,50 @@ pub fn tslCommand(command: u8) bool {
 
 pub fn flashWrite(address: usize, data: []u8) flash.FlashError!void {
     const bank = try flash.getBank(address);
-    flash.flash.flashUnlock(bank);
-    defer flash.flash.flashLock(bank);
-    try flash.flash.write(bank, address, data);
+    flash.flashUnlock(bank);
+    defer flash.flashLock(bank);
+    try flash.write(bank, address, data);
 }
 
 pub fn flashSectorErase(address: usize) flash.FlashError!void {
     const bank = try flash.getBank(address);
-    flash.flash.flashUnlock(bank);
-    defer flash.flash.flashLock(bank);
-    try flash.flash.pageErase(bank, address);
+    flash.flashUnlock(bank);
+    defer flash.flashLock(bank);
+    try flash.pageErase(bank, address);
 }
 
 pub fn reboot() void {
-    scb.scb.reboot();
+    scb.reboot();
 }
 
 pub fn wdtReset() void {
-    wdt.wdt.reload();
+    wdt.reload();
 }
 
 pub fn getResetCause() []const u8 {
-    return crm.crm.getResetCause();
+    return crm.getResetCause();
+}
+
+pub fn shellWriteCharDma(byte: u8) void {
+    usartWriteDma(byte);
+    usartFlushDma();
+}
+
+pub fn usartWriteDma(byte: u8) void {
+    dma_sender_instance.sendChar(byte);
+}
+
+pub fn usartFlushDma() void {
+    dma_sender_instance.start();
+}
+
+fn usartDmaStart(data: []const u8) usize {
+    dma.dma1.startTransferMemoryToPeripheral8(._1, data);
+    return data.len;
+}
+
+export fn DMA1_Channel1_IRQHandler() callconv(.c) void {
+    dma.dma1.clearInterruptFlags1();
+    dma.dma1.ch[0].ctrl.chen = false;
+    dma_sender_instance.dmaDone();
 }

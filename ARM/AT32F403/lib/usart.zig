@@ -91,10 +91,10 @@ pub const Usart = extern struct {
     ctrl3: UsartCtrl3,
     gdiv: UsartGdiv,
 
-    pub fn init(self: *volatile Usart, baud_rate: u32, apbclock: u32) void {
+    pub fn init(self: *volatile Usart, baud_rate: u32, apbclock: u32, use_dma: bool) void {
         self.baudr = apbclock / baud_rate;
-        const v: UsartCtrl1 = .{.uen = true, .ten = true, .ren = true, .rdbfien = true};
-        self.ctrl1 = v;
+        self.ctrl1 = UsartCtrl1{.uen = true, .ten = true, .ren = true, .rdbfien = true};
+        self.ctrl3 = UsartCtrl3{.dmaten = use_dma};
     }
 
     pub fn write(self: *volatile Usart, byte: u8) void {

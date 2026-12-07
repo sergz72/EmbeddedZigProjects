@@ -138,13 +138,13 @@ pub const Iomux = extern struct {
     remap6: IomuxRemap6,
     remap7: IomuxRemap7,
     remap8: IomuxRemap8,
-
-    pub fn interruptPort(self: *volatile Iomux, line: u4, port: ExintPort) void {
-        const idx = line >> 2;
-        const shift = (line & 0x3) << 2;
-        self.exintc[idx] = (self.exintc[idx] & ~(0xF << shift)) | (@backingInt(port) << shift);
-    }
 };
+
+pub fn interruptPort(line: u4, port: ExintPort) void {
+    const idx = line >> 2;
+    const shift = (line & 0x3) << 2;
+    iomux.exintc[idx] = (iomux.exintc[idx] & ~(0xF << shift)) | (@backingInt(port) << shift);
+}
 
 pub const iomux: *volatile Iomux = @ptrFromInt(IOMUX_BASE);
 

@@ -36,15 +36,15 @@ pub const PwcCtrlSts = bitpack struct(u32) {
 pub const Pwc = extern struct {
     ctrl: PwcCtrl,
     ctrlsts: PwcCtrlSts,
-
-    pub fn enable() void {
-        crm.crm.apb1en.pwc = true;
-    }
-
-    pub fn setBatteryPoweredDomainWriteAccess(self: *volatile Pwc, en: bool) void {
-        self.ctrl.bpwen = en;
-    }
 };
+
+pub fn enable() void {
+    crm.crm.apb1en.pwc = true;
+}
+
+pub fn setBatteryPoweredDomainWriteAccess(en: bool) void {
+    pwc.ctrl.bpwen = en;
+}
 
 pub const pwc: *volatile Pwc = @ptrFromInt(PWC_BASE);
 

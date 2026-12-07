@@ -43,16 +43,16 @@ pub const Bpr = extern struct {
     ctrlsts: BprCtrlsts,
     reserved4: [5]u16,
     data2: [32]BprData,
-
-    pub fn enable() void {
-        crm.crm.apb1en.bpr = true;
-    }
-
-    pub fn reset() void {
-        crm.crm.bpdc.bpdrst = true;
-        crm.crm.bpdc.bpdrst = false;
-    }
 };
+
+pub fn enable() void {
+    crm.crm.apb1en.bpr = true;
+}
+
+pub fn reset() void {
+    crm.crm.bpdc.bpdrst = true;
+    crm.crm.bpdc.bpdrst = false;
+}
 
 pub const bpr: *volatile Bpr = @ptrFromInt(BPR_BASE);
 

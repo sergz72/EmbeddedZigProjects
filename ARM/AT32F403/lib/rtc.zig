@@ -44,101 +44,101 @@ pub const Rtc = extern struct {
     tah: u16,
     reserved9: u16,
     tal: u16,
-
-    pub fn init(self: *volatile Rtc) void {
-        pwc.Pwc.enable();
-        bpr.Bpr.enable();
-        crm.crm.bpdc.rtcen = true;
-        if (bpr.bpr.data[0].data != BPR_CODE) {
-            pwc.pwc.setBatteryPoweredDomainWriteAccess(true);
-            bpr.Bpr.reset();
-            crm.crm.rtcEnable();
-            self.waitUpdateFinish();
-            self.waitConfigFinish();
-            self.setDivider(32768);
-            bpr.bpr.data[0].data = BPR_CODE;
-            pwc.pwc.setBatteryPoweredDomainWriteAccess(false);
-        }
-    }
-
-    pub fn setTime(self: *volatile Rtc, data: *generic_rtc.RtcData) generic_rtc.RtcDataError!void {
-        try data.validate();
-        const time = data.toBinary();
-        pwc.pwc.setBatteryPoweredDomainWriteAccess(true);
-        self.waitUpdateFinish();
-        self.waitConfigFinish();
-        self.setCounter(@truncate(time));
-        pwc.pwc.setBatteryPoweredDomainWriteAccess(false);
-    }
-
-    pub fn getCounter(self: *volatile Rtc) u32 {
-        while (true) {
-            const cnth = self.cnth;
-            const cntl = self.cntl;
-            const cnth2 = self.cnth;
-            if (cnth == cnth2) {
-                return (@as(u32, cnth) << 16) | @as(u32, cntl);
-            }
-        }
-    }
-
-    pub fn getTime(self: *volatile Rtc, rtc_data: *generic_rtc.RtcData) void {
-        const time = self.getCounter();
-        rtc_data.fromBinary(time);
-    }
-
-    fn setCounter(self: *volatile Rtc, cnt: u32) void {
-        self.enterConfigMode();
-        self.cnth = @truncate(cnt >> 16);
-        self.cntl = @truncate(cnt);
-        self.exitConfigMode();
-    }
-
-    fn enterConfigMode(self: *volatile Rtc) void {
-        self.ctrll = RtcCtrll{
-            .cfgen = true,
-            .updf = true,
-            .ovff = true,
-            .taf = true,
-            .tsf = true,
-        };
-    }
-
-    fn exitConfigMode(self: *volatile Rtc) void {
-        self.ctrll = RtcCtrll{
-            .updf = true,
-            .ovff = true,
-            .taf = true,
-            .tsf = true,
-        };
-        self.waitConfigFinish();
-    }
-
-    pub fn setDivider(self: *volatile Rtc, div: u20) void {
-        if (div == 0) {
-            while (true) {
-                asm volatile ("wfi");
-            }
-        }
-        const divm1 = div - 1;
-        self.enterConfigMode();
-        self.divh = @truncate(divm1 >> 16);
-        self.divl = @truncate(divm1);
-        self.exitConfigMode();
-    }
-
-    pub fn waitUpdateFinish(self: *volatile Rtc)void {
-        while (!self.ctrll.updf) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn waitConfigFinish(self: *volatile Rtc) void {
-        while (!self.ctrll.cfgf) {
-            asm volatile ("nop");
-        }
-    }
 };
+
+pub fn init() void {
+    pwc.enable();
+    bpr.enable();
+    crm.crm.bpdc.rtcen = true;
+    if (bpr.bpr.data[0].data != BPR_CODE) {
+        pwc.setBatteryPoweredDomainWriteAccess(true);
+        bpr.reset();
+        crm.rtcEnable();
+        waitUpdateFinish();
+        waitConfigFinish();
+        setDivider(32768);
+        bpr.bpr.data[0].data = BPR_CODE;
+        pwc.setBatteryPoweredDomainWriteAccess(false);
+    }
+}
+
+pub fn setTime(data: *generic_rtc.RtcData) generic_rtc.RtcDataError!void {
+    try data.validate();
+    const time = data.toBinary();
+    pwc.setBatteryPoweredDomainWriteAccess(true);
+    waitUpdateFinish();
+    waitConfigFinish();
+    setCounter(@truncate(time));
+    pwc.setBatteryPoweredDomainWriteAccess(false);
+}
+
+pub fn getCounter() u32 {
+    while (true) {
+        const cnth = rtc.cnth;
+        const cntl = rtc.cntl;
+        const cnth2 = rtc.cnth;
+        if (cnth == cnth2) {
+            return (@as(u32, cnth) << 16) | @as(u32, cntl);
+        }
+    }
+}
+
+pub fn getTime(rtc_data: *generic_rtc.RtcData) void {
+    const time = getCounter();
+    rtc_data.fromBinary(time);
+}
+
+fn setCounter(cnt: u32) void {
+    enterConfigMode();
+    rtc.cnth = @truncate(cnt >> 16);
+    rtc.cntl = @truncate(cnt);
+    exitConfigMode();
+}
+
+fn enterConfigMode() void {
+    rtc.ctrll = RtcCtrll{
+        .cfgen = true,
+        .updf = true,
+        .ovff = true,
+        .taf = true,
+        .tsf = true,
+    };
+}
+
+fn exitConfigMode() void {
+    rtc.ctrll = RtcCtrll{
+        .updf = true,
+        .ovff = true,
+        .taf = true,
+        .tsf = true,
+    };
+    waitConfigFinish();
+}
+
+pub fn setDivider(div: u20) void {
+    if (div == 0) {
+        while (true) {
+            asm volatile ("wfi");
+        }
+    }
+    const divm1 = div - 1;
+    enterConfigMode();
+    rtc.divh = @truncate(divm1 >> 16);
+    rtc.divl = @truncate(divm1);
+    exitConfigMode();
+}
+
+pub fn waitUpdateFinish()void {
+    while (!rtc.ctrll.updf) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn waitConfigFinish() void {
+    while (!rtc.ctrll.cfgf) {
+        asm volatile ("nop");
+    }
+}
 
 pub const rtc: *volatile Rtc = @ptrFromInt(RTC_BASE);
 

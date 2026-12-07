@@ -108,172 +108,172 @@ pub const Flash = extern struct {
     slib_unlock: u32,
     crc_ctrl: FlashCrcCtrl,
     crc_chkr: u32,
-
-    pub fn flashUnlock(self: *volatile Flash, bank: FlashBank) void {
-        switch (bank) {
-            .bank1 => {
-                self.unlock = FLASH_UNLOCK_KEY1;
-                self.unlock = FLASH_UNLOCK_KEY2;
-            },
-            .bank2 => {
-                self.unlock2 = FLASH_UNLOCK_KEY1;
-                self.unlock2 = FLASH_UNLOCK_KEY2;
-            },
-            .bank3 => {
-                self.unlock3 = FLASH_UNLOCK_KEY1;
-                self.unlock3 = FLASH_UNLOCK_KEY2;
-            },
-        }
-    }
-
-    pub fn flashLock(self: *volatile Flash, bank: FlashBank) void {
-        switch (bank) {
-            .bank1 => self.ctrl.oplk = true,
-            .bank2 => self.ctrl2.oplk = true,
-            .bank3 => self.ctrl3.oplk = true,
-        }
-    }
-
-    pub fn wait(self: *volatile Flash, bank: FlashBank, timeout: usize) FlashError!void {
-        for (0..timeout) |_| {
-            const sts = switch (bank) {
-                .bank1 => self.sts,
-                .bank2 => self.sts2,
-                .bank3 => self.sts3,
-            };
-            if (sts.epperr) {
-                return FlashError.EppError;
-            }
-            if (sts.prgmerr) {
-                return FlashError.ProgramError;
-            }
-            if (!sts.obf) {
-                return;
-            }
-        }
-        return FlashError.Timeout;
-    }
-
-    pub fn pageErase(self: *volatile Flash, bank: FlashBank,address: usize) FlashError!void {
-        switch (bank) {
-            .bank1 => {
-                self.ctrl.secers = true;
-                self.addr = address;
-                self.ctrl.erstr = true;
-                defer self.ctrl.secers = false;
-                try self.wait(bank, ERASE_TIMEOUT);
-            },
-            .bank2 => {
-                self.ctrl2.secers = true;
-                self.addr2 = address;
-                self.ctrl2.erstr = true;
-                defer self.ctrl2.secers = false;
-                try self.wait(bank, ERASE_TIMEOUT);
-            },
-            .bank3 => {
-                self.ctrl3.secers = true;
-                self.addr3 = address;
-                self.ctrl3.erstr = true;
-                defer self.ctrl3.secers = false;
-                try self.wait(bank, ERASE_TIMEOUT);
-            },
-        }
-    }
-
-    pub fn wordProgram(self: *volatile Flash, bank: FlashBank, address: usize, data: u32) FlashError!void {
-        if (address & 3 != 0) {
-            return FlashError.InvalidAddress;
-        }
-        const p: *u32 = @ptrFromInt(address);
-        switch (bank) {
-            .bank1 => {
-                self.ctrl.fprgm = true;
-                p.* = data;
-                defer self.ctrl.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-            .bank2 => {
-                self.ctrl2.fprgm = true;
-                p.* = data;
-                defer self.ctrl2.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-            .bank3 => {
-                self.ctrl3.fprgm = true;
-                p.* = data;
-                defer self.ctrl3.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-        }
-    }
-
-    pub fn halfWordProgram(self: *volatile Flash, bank: FlashBank, address: usize, data: u16) FlashError!void {
-        if (address & 1 != 0) {
-            return FlashError.InvalidAddress;
-        }
-        const p: *u16 = @ptrFromInt(address);
-        switch (bank) {
-            .bank1 => {
-                self.ctrl.fprgm = true;
-                p.* = data;
-                defer self.ctrl.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-            .bank2 => {
-                self.ctrl2.fprgm = true;
-                p.* = data;
-                defer self.ctrl2.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-            .bank3 => {
-                self.ctrl3.fprgm = true;
-                p.* = data;
-                defer self.ctrl3.fprgm = false;
-                try self.wait(bank, PROGRAMMING_TIMEOUT);
-            },
-        }
-    }
-
-    pub fn write32(self: *volatile Flash, bank: FlashBank, address: usize, data: []u32) FlashError!void {
-        var a = address;
-        for (data) |word| {
-            try self.wordProgram(bank, a, word);
-            a += 4;
-        }
-    }
-
-    pub fn write16(self: *volatile Flash, bank: FlashBank, address: usize, data: []u16) FlashError!void {
-        var a = address;
-        for (data) |hword| {
-            try self.halfWordProgram(bank, a, hword);
-            a += 2;
-        }
-    }
-
-    pub fn write(self: *volatile Flash, bank: FlashBank, address: usize, data: []const u8) FlashError!void {
-        var a = address;
-        var l = data.len;
-        var idx: usize = 0;
-        while (l >= 4) {
-            const word = std.mem.readInt(u32, data[idx..][0..4], .little);
-            try self.wordProgram(bank, a, word);
-            a += 4;
-            idx += 4;
-            l -= 4;
-        }
-        if (l >= 2) {
-            const hword = std.mem.readInt(u16, data[idx..][0..2], .little);
-            try self.halfWordProgram(bank, a, hword);
-            a += 2;
-            idx += 2;
-            l -= 2;
-        }
-        if (l != 0) {
-            const hword: u16 = data[idx];
-            try self.halfWordProgram(bank, a, hword);
-        }
-    }
 };
+
+pub fn flashUnlock(bank: FlashBank) void {
+    switch (bank) {
+        .bank1 => {
+            flash.unlock = FLASH_UNLOCK_KEY1;
+            flash.unlock = FLASH_UNLOCK_KEY2;
+        },
+        .bank2 => {
+            flash.unlock2 = FLASH_UNLOCK_KEY1;
+            flash.unlock2 = FLASH_UNLOCK_KEY2;
+        },
+        .bank3 => {
+            flash.unlock3 = FLASH_UNLOCK_KEY1;
+            flash.unlock3 = FLASH_UNLOCK_KEY2;
+        },
+    }
+}
+
+pub fn flashLock(bank: FlashBank) void {
+    switch (bank) {
+        .bank1 => flash.ctrl.oplk = true,
+        .bank2 => flash.ctrl2.oplk = true,
+        .bank3 => flash.ctrl3.oplk = true,
+    }
+}
+
+pub fn wait(bank: FlashBank, timeout: usize) FlashError!void {
+    for (0..timeout) |_| {
+        const sts = switch (bank) {
+            .bank1 => flash.sts,
+            .bank2 => flash.sts2,
+            .bank3 => flash.sts3,
+        };
+        if (sts.epperr) {
+            return FlashError.EppError;
+        }
+        if (sts.prgmerr) {
+            return FlashError.ProgramError;
+        }
+        if (!sts.obf) {
+            return;
+        }
+    }
+    return FlashError.Timeout;
+}
+
+pub fn pageErase(bank: FlashBank,address: usize) FlashError!void {
+    switch (bank) {
+        .bank1 => {
+            flash.ctrl.secers = true;
+            flash.addr = address;
+            flash.ctrl.erstr = true;
+            defer flash.ctrl.secers = false;
+            try wait(bank, ERASE_TIMEOUT);
+        },
+        .bank2 => {
+            flash.ctrl2.secers = true;
+            flash.addr2 = address;
+            flash.ctrl2.erstr = true;
+            defer flash.ctrl2.secers = false;
+            try wait(bank, ERASE_TIMEOUT);
+        },
+        .bank3 => {
+            flash.ctrl3.secers = true;
+            flash.addr3 = address;
+            flash.ctrl3.erstr = true;
+            defer flash.ctrl3.secers = false;
+            try wait(bank, ERASE_TIMEOUT);
+        },
+    }
+}
+
+pub fn wordProgram(bank: FlashBank, address: usize, data: u32) FlashError!void {
+    if (address & 3 != 0) {
+        return FlashError.InvalidAddress;
+    }
+    const p: *u32 = @ptrFromInt(address);
+    switch (bank) {
+        .bank1 => {
+            flash.ctrl.fprgm = true;
+            p.* = data;
+            defer flash.ctrl.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+        .bank2 => {
+            flash.ctrl2.fprgm = true;
+            p.* = data;
+            defer flash.ctrl2.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+        .bank3 => {
+            flash.ctrl3.fprgm = true;
+            p.* = data;
+            defer flash.ctrl3.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+    }
+}
+
+pub fn halfWordProgram(bank: FlashBank, address: usize, data: u16) FlashError!void {
+    if (address & 1 != 0) {
+        return FlashError.InvalidAddress;
+    }
+    const p: *u16 = @ptrFromInt(address);
+    switch (bank) {
+        .bank1 => {
+            flash.ctrl.fprgm = true;
+            p.* = data;
+            defer flash.ctrl.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+        .bank2 => {
+            flash.ctrl2.fprgm = true;
+            p.* = data;
+            defer flash.ctrl2.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+        .bank3 => {
+            flash.ctrl3.fprgm = true;
+            p.* = data;
+            defer flash.ctrl3.fprgm = false;
+            try wait(bank, PROGRAMMING_TIMEOUT);
+        },
+    }
+}
+
+pub fn write32(bank: FlashBank, address: usize, data: []u32) FlashError!void {
+    var a = address;
+    for (data) |word| {
+        try wordProgram(bank, a, word);
+        a += 4;
+    }
+}
+
+pub fn write16(bank: FlashBank, address: usize, data: []u16) FlashError!void {
+    var a = address;
+    for (data) |hword| {
+        try halfWordProgram(bank, a, hword);
+        a += 2;
+    }
+}
+
+pub fn write(bank: FlashBank, address: usize, data: []const u8) FlashError!void {
+    var a = address;
+    var l = data.len;
+    var idx: usize = 0;
+    while (l >= 4) {
+        const word = std.mem.readInt(u32, data[idx..][0..4], .little);
+        try wordProgram(bank, a, word);
+        a += 4;
+        idx += 4;
+        l -= 4;
+    }
+    if (l >= 2) {
+        const hword = std.mem.readInt(u16, data[idx..][0..2], .little);
+        try halfWordProgram(bank, a, hword);
+        a += 2;
+        idx += 2;
+        l -= 2;
+    }
+    if (l != 0) {
+        const hword: u16 = data[idx];
+        try halfWordProgram(bank, a, hword);
+    }
+}
 
 pub fn getBank(address: usize) FlashError!FlashBank {
     if (address >= BANK1_BASE and address < BANK2_BASE) {

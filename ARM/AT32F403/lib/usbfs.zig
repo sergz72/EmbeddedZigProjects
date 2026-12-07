@@ -156,95 +156,95 @@ pub const Usbfs = extern struct {
     buftbl: u16,
     reserved4: [7]u16,
     cfg: UsbfsCfg,
-
-    pub fn devicePreinit(self: *volatile Usbfs) bool {
-        crm.crm.apb2en.gpioa = true;
-        if (!crm.crm.usbFsClkConfig())
-            return false;
-        crm.crm.apb1en.usb = true;
-        self.ctrl = UsbfsCtrl{.csrst = false, .disusb = false};
-        self.intsts = UsbfsIntsts{};
-        self.buftbl = 0;
-        nvic.nvic.enableInterrupt(interrupts.Interrupt.USBFS_L_CAN1_RX0.toU8());
-        self.ctrl = UsbfsCtrl{.csrst = false, .disusb = false, .sofien = true, .rstien = true,
-                                .spien = true, .wkien = true, .tcien = true};
-        sram_pointer = 0;
-        usbfs_buffer.enableEndpoint(0, true, true);
-        self.ep0Reset();
-        return true;
-    }
-
-    pub fn deviceInit(self: *volatile Usbfs) void {
-        self.devaddr = UsbfsDevaddr{.cen = true};
-    }
-
-    pub fn select_buffer(use_ex: bool) void {
-        crm.crm.misc1.usbbufs = use_ex;
-        if (use_ex) {
-            usbfs_buffer = usbfs_buffer_ex;
-        } else {
-            usbfs_buffer = usbfs_buffer_nex;
-        }
-    }
-
-    pub inline fn setAddress(self: *volatile Usbfs, address: u7) void {
-        self.devaddr = UsbfsDevaddr{.addr = address, .cen = true};
-    }
-
-    pub fn setEndpointTxStatus(self: *volatile Usbfs, ep_no: u3, status: UsbfsEptSts) void {
-        var chepr: u16 = @bitCast(self.ept[ep_no].ept);
-        chepr &= 0x8FBF;
-        chepr ^= @as(u16, @backingInt(status)) << 4;
-        self.ept[ep_no].ept = @bitCast(chepr);
-    }
-
-    pub fn setEndpointRxStatus(self: *volatile Usbfs, ep_no: u3, status: UsbfsEptSts) void {
-        var chepr: u16 = @bitCast(self.ept[ep_no].ept);
-        chepr &= 0xBF8F;
-        chepr ^= @as(u16, @backingInt(status)) << 12;
-        self.ept[ep_no].ept = @bitCast(chepr);
-    }
-
-    pub fn getEndpointTxStatus(self: *volatile Usbfs, ep_no: u3) usb_device.EndpointStatus {
-        return if (self.ept[ep_no].ept.txsts == UsbfsEptSts.stall) .stall else .ok;
-    }
-
-    pub fn getEndpointRxStatus(self: *volatile Usbfs, ep_no: u3) usb_device.EndpointStatus {
-        return if (self.ept[ep_no].ept.rxsts == UsbfsEptSts.stall) .stall else .ok;
-    }
-
-    pub inline fn haltEndpointTx(self: *volatile Usbfs, ep_no: u3, halt: bool) void {
-        self.setEndpointTxStatus(ep_no, if (halt) .stall else .nak);
-    }
-
-    pub inline fn haltEndpointRx(self: *volatile Usbfs, ep_no: u3, halt: bool) void {
-        self.setEndpointRxStatus(ep_no, if (halt) .stall else .valid);
-    }
-
-    pub fn epReset(self: *volatile Usbfs, ep_no: u3, statrx: UsbfsEptSts, stattx: UsbfsEptSts,
-                    endpoint_type: UsbfsEptTransType) void {
-        self.ept[ep_no].ept = UsbfsEpt{
-            .addr = ep_no,
-            .trans_type = endpoint_type,
-            .txsts = stattx,
-            .rxsts = statrx};
-    }
-
-    pub fn ep0Reset(self: *volatile Usbfs) void {
-        self.epReset(0, .valid, .nak, .control);
-    }
-
-    pub fn tx(self: *volatile Usbfs, ep_no: u3, data: []const u8) void {
-        usb_device.copyToPMA1632(pma_buffers_tx[ep_no], data.ptr, data.len);
-        usbfs_buffer.setEndpointTxLength(ep_no, @truncate(data.len));
-        self.setEndpointTxStatus(ep_no, UsbfsEptSts.valid);
-    }
-
-    pub fn txZeroPacket(self: *volatile Usbfs, ep_no: u3) void {
-        usbfs_buffer.setEndpointTxLength(ep_no, 0);
-        self.setEndpointTxStatus(ep_no, UsbfsEptSts.valid);
-    }
 };
+
+pub fn devicePreinit() bool {
+    crm.crm.apb2en.gpioa = true;
+    if (!crm.usbFsClkConfig())
+        return false;
+    crm.crm.apb1en.usb = true;
+    usbfs.ctrl = UsbfsCtrl{.csrst = false, .disusb = false};
+    usbfs.intsts = UsbfsIntsts{};
+    usbfs.buftbl = 0;
+    nvic.enableInterrupt(interrupts.Interrupt.USBFS_L_CAN1_RX0.toU8());
+    usbfs.ctrl = UsbfsCtrl{.csrst = false, .disusb = false, .sofien = true, .rstien = true,
+                            .spien = true, .wkien = true, .tcien = true};
+    sram_pointer = 0;
+    usbfs_buffer.enableEndpoint(0, true, true);
+    ep0Reset();
+    return true;
+}
+
+pub fn deviceInit() void {
+    usbfs.devaddr = UsbfsDevaddr{.cen = true};
+}
+
+pub fn select_buffer(use_ex: bool) void {
+    crm.crm.misc1.usbbufs = use_ex;
+    if (use_ex) {
+        usbfs_buffer = usbfs_buffer_ex;
+    } else {
+        usbfs_buffer = usbfs_buffer_nex;
+    }
+}
+
+pub inline fn setAddress(address: u7) void {
+    usbfs.devaddr = UsbfsDevaddr{.addr = address, .cen = true};
+}
+
+pub fn setEndpointTxStatus(ep_no: u3, status: UsbfsEptSts) void {
+    var chepr: u16 = @bitCast(usbfs.ept[ep_no].ept);
+    chepr &= 0x8FBF;
+    chepr ^= @as(u16, @backingInt(status)) << 4;
+    usbfs.ept[ep_no].ept = @bitCast(chepr);
+}
+
+pub fn setEndpointRxStatus(ep_no: u3, status: UsbfsEptSts) void {
+    var chepr: u16 = @bitCast(usbfs.ept[ep_no].ept);
+    chepr &= 0xBF8F;
+    chepr ^= @as(u16, @backingInt(status)) << 12;
+    usbfs.ept[ep_no].ept = @bitCast(chepr);
+}
+
+pub fn getEndpointTxStatus(ep_no: u3) usb_device.EndpointStatus {
+    return if (usbfs.ept[ep_no].ept.txsts == UsbfsEptSts.stall) .stall else .ok;
+}
+
+pub fn getEndpointRxStatus(ep_no: u3) usb_device.EndpointStatus {
+    return if (usbfs.ept[ep_no].ept.rxsts == UsbfsEptSts.stall) .stall else .ok;
+}
+
+pub inline fn haltEndpointTx(ep_no: u3, halt: bool) void {
+    setEndpointTxStatus(ep_no, if (halt) .stall else .nak);
+}
+
+pub inline fn haltEndpointRx(ep_no: u3, halt: bool) void {
+    setEndpointRxStatus(ep_no, if (halt) .stall else .valid);
+}
+
+pub fn epReset(ep_no: u3, statrx: UsbfsEptSts, stattx: UsbfsEptSts,
+                endpoint_type: UsbfsEptTransType) void {
+    usbfs.ept[ep_no].ept = UsbfsEpt{
+        .addr = ep_no,
+        .trans_type = endpoint_type,
+        .txsts = stattx,
+        .rxsts = statrx};
+}
+
+pub fn ep0Reset() void {
+    epReset(0, .valid, .nak, .control);
+}
+
+pub fn tx(ep_no: u3, data: []const u8) void {
+    usb_device.copyToPMA1632(pma_buffers_tx[ep_no], data.ptr, data.len);
+    usbfs_buffer.setEndpointTxLength(ep_no, @truncate(data.len));
+    setEndpointTxStatus(ep_no, UsbfsEptSts.valid);
+}
+
+pub fn txZeroPacket(ep_no: u3) void {
+    usbfs_buffer.setEndpointTxLength(ep_no, 0);
+    setEndpointTxStatus(ep_no, UsbfsEptSts.valid);
+}
 
 fn allocatePMABuffer(size: usize) usize {
     const current_pointer = sram_pointer;

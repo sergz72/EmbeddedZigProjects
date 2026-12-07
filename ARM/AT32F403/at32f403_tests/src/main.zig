@@ -19,13 +19,24 @@ const prng = @import("prng");
 const aes128 = @import("aes128");
 const crc = @import("crc");
 const usb_cdc_impl = @import("usb_cdc_impl");
+const usb_writer = @import("usb_writer");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
     .max_parameters = 10,
     .max_parameter_length = 50,
     .max_command_length = 100,
-    .history_length = 20
+    .history_length = 20,
+    .source_init = &.{
+        shell.ShellSourceInit{
+            .writer = &usart_writer.usart_writer.writer,
+            .echo_func = hal.shellWriteCharDma
+        },
+        shell.ShellSourceInit{
+            .writer = &usb_writer.usb_writer.writer,
+            .echo_func = cdcWriteChar
+        }
+    }
 };
 
 const aes_engines: aes_commands.Engines = .{
@@ -50,7 +61,7 @@ const crc_generators: crc_commands.Generators = .{
 };
 
 fn crc32(data:[]const u8) u32 {
-    return crc.crc.crc32(data);
+    return crc.crc32(data);
 }
 
 fn aesEncrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
@@ -69,19 +80,31 @@ fn aesDecrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
     return aes.decryptCbc(iv[0..16], in, out);
 }
 
-fn cdc_rx_callback(data: []const u8) void {
-    usb_cdc_impl.tx(data);
+fn cdcWriteChar(c: u8) void {
+    usb_cdc_impl.txChar(c);
+    usb_cdc_impl.flush();
+}
+
+fn cdcRxCallback(data: []const u8) void {
+    for (data) |c| {
+        hal.sh.processChar(1, c);
+    }
 }
 
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
-    const ok = usb_cdc_impl.init(&cdc_rx_callback, 10240, a) catch { while (true){} };
+    const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a) catch { while (true){} };
     if (!ok) {
         while (true){}
     }
 
-    hal.sh = shell.Shell.init(&shell_init, a, &usart_writer.usart_writer.writer, hal.usartWrite) catch { while (true){} };
+    usb_writer.usb_writer.writeCharFunc = usb_cdc_impl.txChar;
+    usb_writer.usb_writer.writeFlushFunc = usb_cdc_impl.flush;
+
+    hal.usartDmaInit(10*1024, a) catch { while (true){} };
+
+    hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
     spi_commands.registerCommands(hal.sh, hal.spiSendReceive) catch { while (true){} };
     veml7700_commands.registerCommands(hal.sh, &hal.veml_device) catch { while (true){} };
