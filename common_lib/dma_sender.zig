@@ -1,7 +1,8 @@
 const std = @import("std");
 
 pub const DmaSender = struct {
-    dma_start: *const fn(data: []const u8) usize,
+    dma_start: *const fn(data: []const u8) void,
+    get_transfer_length: *const fn(usize) usize,
     delayms: *const fn(ms: usize) void,
     buffer: []u8 = &.{},
     write_idx: usize = 0,
@@ -27,7 +28,8 @@ pub const DmaSender = struct {
     fn dmaStart(self: *DmaSender) void {
         const tx_length = self.tx_length.load(.seq_cst);
         const l = @min(tx_length, self.buffer.len - self.read_idx);
-        self.current_transfer_length = self.dma_start(self.buffer[self.read_idx..][0..l]);
+        self.current_transfer_length = self.get_transfer_length(l);
+        self.dma_start(self.buffer[self.read_idx..][0..self.current_transfer_length]);
     }
 
     pub fn init(self: *DmaSender, buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
@@ -70,9 +72,14 @@ pub const DmaSender = struct {
     }
 };
 
+pub fn getTransferLength(len: usize) usize {
+    return len;
+}
+
 var test_sender: DmaSender = DmaSender{
     .dma_start = &testDmaStart,
     .delayms = &testDelayms,
+    .get_transfer_length = &getTransferLength,
 };
 
 var test_data_count: [5]usize = undefined;

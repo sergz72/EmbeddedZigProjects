@@ -18,7 +18,12 @@ pub var in_buffer: [usb_device.USB_FS_MAX_PACKET_SIZE]u8 align(4) = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usbDmaStart,
     .delayms = system_timer.delayms,
+    .get_transfer_length = &getTransferLength,
 };
+
+fn getTransferLength(len: usize) usize {
+    return if (len > usb_device.USB_FS_MAX_PACKET_SIZE) usb_device.USB_FS_MAX_PACKET_SIZE else len;
+}
 
 fn endpointStatus(endpoint: u8) usb_device.EndpointStatus {
     return switch (endpoint) {
@@ -73,14 +78,8 @@ pub fn flush() void {
     dma_sender_instance.start();
 }
 
-fn usbDmaStart(data: []const u8) usize {
-    if (data.len <= usb_device.USB_FS_MAX_PACKET_SIZE) {
-        usb.tx(usb_cdc.DATA_OUT_ENDPOINT, data);
-        return data.len;
-    } else {
-        usb.tx(usb_cdc.DATA_OUT_ENDPOINT, data[0..usb_device.USB_FS_MAX_PACKET_SIZE]);
-        return usb_device.USB_FS_MAX_PACKET_SIZE;
-    }
+fn usbDmaStart(data: []const u8) void {
+    usb.tx(usb_cdc.DATA_OUT_ENDPOINT, data);
 }
 
 export fn USB_DRD_FS_IRQHandler() callconv(.c) void {

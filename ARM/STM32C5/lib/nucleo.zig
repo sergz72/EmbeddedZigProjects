@@ -109,6 +109,7 @@ var usart_callback: *const fn(u8) void = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usartDmaStart,
     .delayms = system_timer.delayms,
+    .get_transfer_length = &dma_sender.getTransferLength,
 };
 
 pub inline fn ledGreenOn() void {
@@ -258,9 +259,8 @@ pub fn usartFlushDma() void {
     dma_sender_instance.start();
 }
 
-fn usartDmaStart(data: []const u8) usize {
+fn usartDmaStart(data: []const u8) void {
     USART_DMA_INSTANCE.channels[USART_DMA_CHANNEL].startTransferMemoryToPeripheral8(data);
-    return data.len;
 }
 
 export fn LPDMA1_CH0_IRQHandler() callconv(.c) void {

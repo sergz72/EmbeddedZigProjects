@@ -16,7 +16,7 @@ var rx_callback: *const fn (data: []const u8) void = undefined;
 pub var in_buffer: [usb_device.USB_FS_MAX_PACKET_SIZE]u8 align(4) = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usbDmaStart,
-    .delayms = system_timer.delayms,
+    .delayms = system_timer.delayms
 };
 
 fn endpointStatus(endpoint: u8) usb_device.EndpointStatus {

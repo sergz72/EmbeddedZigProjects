@@ -124,7 +124,7 @@ pub var bme_device: bme.BME280 = .{
 };
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usartDmaStart,
-    .delayms = system_timer.delayms,
+    .delayms = system_timer.delayms
 };
 
 const tsl_init: tsl.TSL2591Init = .{

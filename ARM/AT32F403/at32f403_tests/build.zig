@@ -187,7 +187,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "usb_device", .module = usb_device },
             .{ .name = "usb_cdc", .module = usb_cdc },
             .{ .name = "system_timer", .module = system_timer },
-            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "dma_sender", .module = dma_sender }
         },
     });
 
@@ -385,7 +385,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "wdt", .module = wdt },
             .{ .name = "rtc", .module = rtc },
             .{ .name = "dma", .module = dma },
-            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "dma_sender", .module = dma_sender }
         },
     });
 
