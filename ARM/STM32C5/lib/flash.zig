@@ -6,8 +6,8 @@ const FLASH_UNLOCK_KEY1 = 0x45670123;
 const FLASH_UNLOCK_KEY2 = 0xCDEF89AB;
 
 const FLASH_BASE_ADDR = 0x08000000;
-const FLASH_BANK_SIZE = 0x00100000;      // 1 MB per bank (2 MB device)
-const FLASH_SECTOR_SIZE = 0x2000;        // 8 KB
+const FLASH_BANK_SIZE = 0x00080000;    // 512 KB per bank (1 MB device)
+const FLASH_PAGE_SIZE = 0x2000;        // 8 KB
 
 const ERASE_TIMEOUT = 0x40000000; // internal flash erase operation timeout
 const PROGRAMMING_TIMEOUT = 0x00100000; // internal flash program operation timeout
@@ -298,21 +298,21 @@ pub fn wait(timeout: usize) FlashError!void {
     return FlashError.Timeout;
 }
 
-fn setBankAndSector(address: usize) FlashError!void {
+fn setBankAndPage(address: usize) FlashError!void {
     if (address < FLASH_BASE_ADDR) return FlashError.InvalidAddress;
     const bank: usize = if (address < FLASH_BASE_ADDR + FLASH_BANK_SIZE) 0 else 1;
-    const sector = (address - (FLASH_BASE_ADDR + bank * FLASH_BANK_SIZE)) / FLASH_SECTOR_SIZE;
-    if (sector > 127) return FlashError.InvalidAddress;
+    const page = (address - (FLASH_BASE_ADDR + bank * FLASH_BANK_SIZE)) / FLASH_PAGE_SIZE;
+    if (page > 0x3F) return FlashError.InvalidAddress;
     flash.cr.bksel = bank != 0;
-    flash.cr.snb = @truncate(sector);
+    flash.cr.pnb = @truncate(page);
 }
 
-pub fn sectorErase(address: usize) FlashError!void {
+pub fn pageErase(address: usize) FlashError!void {
     flash.ccr = FlashCcr{}; // clear all flags
-    try setBankAndSector(address);
-    flash.cr.ser = true;
+    try setBankAndPage(address);
+    flash.cr.per = true;
     flash.cr.strt = true;
-    defer flash.cr.ser = false;
+    defer flash.cr.per = false;
     try wait(ERASE_TIMEOUT);
 }
 

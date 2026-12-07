@@ -83,20 +83,15 @@ pub fn ledRedToggle() void {
 }
 
 pub fn flashWrite(address: usize, data: []u8) flash.FlashError!void {
-    //flash.flash.flashUnlock();
-    //defer flash.flash.flashLock();
-    //try flash.flash.write(address, data);
-    _ = address;
-    _ = data;
-    return flash.FlashError.Timeout;
+    flash.flashUnlock();
+    defer flash.flashLock();
+    try flash.write(address, data);
 }
 
 pub fn flashSectorErase(address: usize) flash.FlashError!void {
-    //flash.flash.flashUnlock();
-    //defer flash.flash.flashLock();
-    //try flash.flash.sectorErase(address);
-    _ = address;
-    return flash.FlashError.Timeout;
+    flash.flashUnlock();
+    defer flash.flashLock();
+    try flash.pageErase(address);
 }
 
 pub fn reboot() void {
