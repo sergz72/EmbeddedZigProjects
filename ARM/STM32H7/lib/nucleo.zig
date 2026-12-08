@@ -21,9 +21,13 @@ const LED_RED_PIN_MASK: u16 = 1 << LED_RED_PIN;
 const LED_RED_PIN_CLR_MASK: u32 = 0x10000 << LED_RED_PIN;
 const LED_RED_PORT = gpio.gpiob;
 
+const BUTTON_PIN = 13;
+const BUTTON_PIN_MASK: u16 = 1 << BUTTON_PIN;
+const BUTTON_PORT = gpio.gpioc;
+
 var led_green_alternate: bool = undefined;
 
-pub inline fn led_green_on() void {
+pub inline fn ledGreenOn() void {
     if (led_green_alternate) {
         LED_GREEN_PA5_PORT.bsrr = @as(u32, LED_GREEN_PA5_PIN_MASK);
     } else {
@@ -31,7 +35,7 @@ pub inline fn led_green_on() void {
     }
 }
 
-pub inline fn led_green_off() void {
+pub inline fn ledGreenOff() void {
     if (led_green_alternate) {
         LED_GREEN_PA5_PORT.bsrr = LED_GREEN_PA5_PIN_CLR_MASK;
     } else {
@@ -39,23 +43,23 @@ pub inline fn led_green_off() void {
     }
 }
 
-pub inline fn led_yellow_on() void {
+pub inline fn ledYellowOn() void {
     LED_YELLOW_PORT.bsrr = @as(u32, LED_YELLOW_PIN_MASK);
 }
 
-pub inline fn led_yellow_off() void {
+pub inline fn ledYellowOff() void {
     LED_YELLOW_PORT.bsrr = LED_YELLOW_PIN_CLR_MASK;
 }
 
-pub inline fn led_red_on() void {
+pub inline fn ledRedOn() void {
     LED_RED_PORT.bsrr = @as(u32, LED_RED_PIN_MASK);
 }
 
-pub inline fn led_red_off() void {
+pub inline fn ledRedOff() void {
     LED_RED_PORT.bsrr = LED_RED_PIN_CLR_MASK;
 }
 
-pub fn init_leds(led_green_pa5: bool) void {
+pub fn initLeds(led_green_pa5: bool) void {
     if (led_green_pa5)
         rcc.rcc.enr[0].hp.ahb4.gpioa = true;
     rcc.rcc.enr[0].hp.ahb4.gpiob = true;
@@ -71,12 +75,4 @@ pub fn init_leds(led_green_pa5: bool) void {
     LED_YELLOW_PORT.init(&init);
     init.pins = LED_RED_PIN_MASK;
     LED_RED_PORT.init(&init);
-}
-
-pub fn init_ethernet_gpio() void {
-    //todo
-}
-
-pub fn init_usb_gpio() void {
-    //todo
 }

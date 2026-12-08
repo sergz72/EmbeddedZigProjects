@@ -1,0 +1,14 @@
+.{
+    .name = .stm32h743_blink,
+    .version = "0.0.1",
+    .fingerprint = 0x70f1f050b9e5e869, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.0-dev.2234+80fe9b2b7",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        // For example...
+        //"LICENSE",
+        //"README.md",
+    },
+}

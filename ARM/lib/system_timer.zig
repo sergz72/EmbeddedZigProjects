@@ -33,7 +33,7 @@ const systick: *volatile Systick = @ptrFromInt(SYSTICK_BASE);
 pub const init_div8 = SystickInit{.clksource = false, .divider = 8000};
 pub const init_div1 = SystickInit{.clksource = true, .divider = 1000};
 
-pub fn delay_init(init: SystickInit) void {
+pub fn delayInit(init: SystickInit) void {
     p_ms = cpu.cpu.current_frequency / init.divider;
     p_us = p_ms / 1000;
     p_loop_us = cpu.cpu.current_frequency / 1000000;
