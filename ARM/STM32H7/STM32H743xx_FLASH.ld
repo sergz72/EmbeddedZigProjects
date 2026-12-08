@@ -186,6 +186,42 @@ SECTIONS
   PROVIDE( __data_source = LOADADDR(.data) );
   PROVIDE( __data_source_end = __tdata_source_end );
   PROVIDE( __data_source_size = __data_source_end - __data_source );
+
+  _siitcm = LOADADDR(.itcm);
+
+  .itcm :
+  {
+    . = ALIGN(4);
+    _sitcm = .;        /* create a global symbol at data start */
+    *(.RamFunc)        /* .RamFunc sections */
+    *(.RamFunc*)       /* .RamFunc* sections */
+
+    . = ALIGN(4);
+    _eitcm = .;        /* define a global symbol at data end */
+  } >ITCMRAM AT> FLASH
+
+  PROVIDE(__itcm_end = .);
+  PROVIDE( __itcm_start = ADDR(.itcm) );
+  PROVIDE( __itcm_size = __itcm_end - __itcm_start );
+
+  .ramdata (NOLOAD):
+  {
+    *(.RamData)        /* .RamFunc sections */
+    *(.RamData*)       /* .RamFunc* sections */
+  } > RAM
+
+  .d2data (NOLOAD):
+  {
+    *(.D2Data)        /* .RamFunc sections */
+    *(.D2Data*)       /* .RamFunc* sections */
+  } > RAM_D2
+
+  .d3data (NOLOAD):
+  {
+    *(.D3Data)        /* .RamFunc sections */
+    *(.D3Data*)       /* .RamFunc* sections */
+  } > RAM_D3
+
   /* Uninitialized data section */
   .tbss (NOLOAD) : ALIGN(4)
   {
