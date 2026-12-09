@@ -53,7 +53,7 @@ CopyHandlers:
   ldr r3, [r2, r1]
   str r3, [r0, r1]
   subs r1, 4
-  bcc CopyHandlers
+  bcs CopyHandlers
 
   ldr r1, =0xE000ED08 @ SCB_VTOR register address
   str r0, [r1]
