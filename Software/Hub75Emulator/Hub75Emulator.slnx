@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Hub75Emulator/Hub75Emulator.csproj">
+    <Deploy />
+  </Project>
+</Solution>
