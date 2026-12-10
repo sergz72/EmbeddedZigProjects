@@ -888,220 +888,220 @@ pub const Rcc = extern struct {
     reserved20: [6]u32,
     seccfgr: RccSeccfgr,
     privcfgr: RccPrivcfgr,
-
-    pub fn lsiOn(self: *volatile Rcc) void {
-        self.bdcr.lsion = true;
-        while (!self.bdcr.lsirdy) {
-            asm volatile("nop");
-        }
-    }
-
-    pub fn lseOn(self: *volatile Rcc, drv: RccLseDrv) void {
-        self.bdcr.lsedrv = drv;
-        self.bdcr.lseon = true;
-        while (!self.bdcr.lserdy) {
-            asm volatile("nop");
-        }
-    }
-
-    pub fn hsi48On(self: *volatile Rcc) void {
-        self.cr.hsi48on = true;
-        while (!self.cr.hsi48rdy) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn hseOn(self: *volatile Rcc, hsebyp: bool) void {
-        self.cr.hsebyp = hsebyp;
-        self.cr.hseon = true;
-        while (!self.cr.hserdy) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn pllOn(self: *volatile Rcc, pll: RccPll) void {
-        switch (pll) {
-            .pll1 => {
-                self.cr.pll1on = true;
-                while (!self.cr.pll1rdy) {
-                    asm volatile ("nop");
-                }
-            },
-            .pll2 => {
-                self.cr.pll2on = true;
-                while (!self.cr.pll2rdy) {
-                    asm volatile ("nop");
-                }
-            },
-            .pll3 => {
-                self.cr.pll3on = true;
-                while (!self.cr.pll3rdy) {
-                    asm volatile ("nop");
-                }
-            }
-        }
-    }
-
-    pub fn clockSwitch(self: *volatile Rcc, sw: RccCfgrSw) void {
-        self.cfgr1.sw = sw;
-        while (self.cfgr1.sws != sw) {
-            asm volatile ("nop");
-        }
-    }
-
-    pub fn pllInit(self: *volatile Rcc, pll: RccPll, config: *const PllInit) RccError!void {
-        if (config.hse_frequency == 0 or config.pllm == 0 or
-            (config.pllp_frequency == 0 and config.pllq_frequency == 0 and config.pllr_frequency == 0))
-            return RccError.InvalidConfig;
-
-        const refclk = config.hse_frequency / config.pllm;
-        if (refclk < 1000000 or refclk > 16000000)
-            return RccError.InvalidPllm;
-
-        const medium_vco_frequency_range = refclk < 2000000;
-
-        var pll_min_frequency: usize = undefined;
-        var pll_max_frequency: usize = undefined;
-        if (medium_vco_frequency_range) {
-            pll_min_frequency = PLL_MEDIUM_MIN_FREQUENCY;
-            pll_max_frequency = PLL_MEDIUM_MAX_FREQUENCY;
-        }
-        else {
-            pll_min_frequency = config.pll_characteristics.wide_min_frequency;
-            pll_max_frequency = config.pll_characteristics.wide_max_frequency;
-        }
-
-        var plln = pll_min_frequency / refclk + 1;
-        var pll_frequency = refclk * plln;
-        var pllp: usize = 1;
-        var pllq: usize = 1;
-        var pllr: usize = 1;
-        while (pll_frequency <= pll_max_frequency) {
-            if ((config.pllp_frequency == 0 or pll_frequency % config.pllp_frequency == 0) and
-                (config.pllq_frequency == 0 or pll_frequency % config.pllq_frequency == 0) and
-                (config.pllr_frequency == 0 or pll_frequency % config.pllr_frequency == 0)) {
-                if (config.pllq_frequency != 0)
-                    pllq = pll_frequency / config.pllq_frequency;
-                if (config.pllr_frequency != 0)
-                    pllr = pll_frequency / config.pllr_frequency;
-                if (config.pllp_frequency != 0) {
-                    pllp = pll_frequency / config.pllp_frequency;
-                    if (pllp != 0 and pllp & 1 == 0)
-                        break;
-                } else {
-                    break;
-                }
-            }
-            pll_frequency += refclk;
-            plln += 1;
-        }
-        if (pll_frequency > pll_max_frequency)
-            return RccError.PllFrequencyError;
-
-        var pll_clock_range: RccPllRge = undefined;
-        if (refclk < 2000000) {
-            pll_clock_range = ._1to2;
-        } else if (refclk < 4000000) {
-            pll_clock_range = ._2to4;
-        } else if (refclk < 8000000) {
-            pll_clock_range = ._4to8;
-        } else {
-            pll_clock_range = ._8to16;
-        }
-
-        const pllno = @backingInt(pll);
-        self.pllcfgr[pllno] = RccPllCfgr{
-            .src = .hse,
-            .pen = config.pllp_frequency != 0,
-            .qen = config.pllq_frequency != 0,
-            .ren = config.pllr_frequency != 0,
-            .vcosel = medium_vco_frequency_range,
-            .rge = pll_clock_range,
-            .m = config.pllm
-        };
-
-        self.plldiv[pllno].divr = RccPllDivr{
-            .divn = @truncate(plln - 1),
-            .divp = @truncate(pllp - 1),
-            .divq = @truncate(pllq - 1),
-            .divr = @truncate(pllr - 1)
-        };
-
-        self.pllOn(pll);
-    }
-
-    pub fn init(self: *volatile Rcc, config: *const RccInit) RccError!void {
-        if (config.pll1_init.hse_frequency == 0 or config.pll1_init.pllm == 0 or config.pll1_init.pllp_frequency == 0)
-            return RccError.InvalidConfig;
-
-        self.hseOn(config.hsebypass);
-
-        const hclk_frequency = config.pll1_init.pllp_frequency / config.hpre.toInt();
-
-        var flash_latency: u4 = 0;
-        if (hclk_frequency > 100000000)
-        {
-            if (hclk_frequency <= 150000000) {
-                pwr.pwr.setVos(.scale2);
-                flash_latency = calculateFlashLatencyVos2(hclk_frequency);
-            }
-            else if (hclk_frequency <= 200000000) {
-                pwr.pwr.setVos(.scale1);
-                flash_latency = calculateFlashLatencyVos1(hclk_frequency);
-            }
-            else {
-                pwr.pwr.setVos(.scale0);
-                flash_latency = calculateFlashLatencyVos0(hclk_frequency);
-            }
-        }
-        else {
-            pwr.pwr.setVos(.scale3);
-            flash_latency = calculateFlashLatencyVos3(hclk_frequency);
-        }
-
-        self.cfgr2 = RccCfgr2{
-            .hpre = config.hpre,
-            .ppre1 = config.ppre1,
-            .ppre2 = config.ppre2,
-            .ppre3 = config.ppre3
-        };
-
-        try self.pllInit(.pll1, &config.pll1_init);
-
-        const wrhighfreq: u2 = @truncate(flash_latency / 2);
-        flash.flash.acr = flash.FlashAcr{
-            .prften = true,
-            .wrhighfreq = wrhighfreq,
-            .latency = flash_latency
-        };
-
-        icache.icache.enable();
-
-        self.clockSwitch(.pll1);
-    }
-
-    pub fn getResetCause(self: *volatile Rcc) []const u8 {
-        const rsr = self.rsr;
-        self.rsr.rmvf = true; // Clear reset flags after reading
-        if (rsr.lpwrrstf) return "Low Power Reset";
-        if (rsr.wwdgrstf) return "WWDG Reset";
-        if (rsr.iwdgrstf) return "IWDG Reset";
-        if (rsr.sftrstf) return "Software Reset";
-        if (rsr.borrstf) return "BOR Reset";
-        if (rsr.pinrstf) return "PIN Reset";
-        return "Unknown Reset Cause";
-    }
-
-    pub fn enableUsbClock(self: *volatile Rcc, source: UsbfsSel) void {
-        self.ccipr4.usbfssel = source;
-        self.hpenr.apb2.usbfsen = true;
-    }
-
-    pub fn backupDomainReset(self: *volatile Rcc) void {
-        self.bdcr.vswrst = true;
-        self.bdcr.vswrst = false;
-    }
 };
+
+pub fn lsiOn() void {
+    rcc.bdcr.lsion = true;
+    while (!rcc.bdcr.lsirdy) {
+        asm volatile("nop");
+    }
+}
+
+pub fn lseOn(drv: RccLseDrv) void {
+    rcc.bdcr.lsedrv = drv;
+    rcc.bdcr.lseon = true;
+    while (!rcc.bdcr.lserdy) {
+        asm volatile("nop");
+    }
+}
+
+pub fn hsi48On() void {
+    rcc.cr.hsi48on = true;
+    while (!rcc.cr.hsi48rdy) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn hseOn(hsebyp: bool) void {
+    rcc.cr.hsebyp = hsebyp;
+    rcc.cr.hseon = true;
+    while (!rcc.cr.hserdy) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn pllOn(pll: RccPll) void {
+    switch (pll) {
+        .pll1 => {
+            rcc.cr.pll1on = true;
+            while (!rcc.cr.pll1rdy) {
+                asm volatile ("nop");
+            }
+        },
+        .pll2 => {
+            rcc.cr.pll2on = true;
+            while (!rcc.cr.pll2rdy) {
+                asm volatile ("nop");
+            }
+        },
+        .pll3 => {
+            rcc.cr.pll3on = true;
+            while (!rcc.cr.pll3rdy) {
+                asm volatile ("nop");
+            }
+        }
+    }
+}
+
+pub fn clockSwitch(sw: RccCfgrSw) void {
+    rcc.cfgr1.sw = sw;
+    while (rcc.cfgr1.sws != sw) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn pllInit(pll: RccPll, config: *const PllInit) RccError!void {
+    if (config.hse_frequency == 0 or config.pllm == 0 or
+        (config.pllp_frequency == 0 and config.pllq_frequency == 0 and config.pllr_frequency == 0))
+        return RccError.InvalidConfig;
+
+    const refclk = config.hse_frequency / config.pllm;
+    if (refclk < 1000000 or refclk > 16000000)
+        return RccError.InvalidPllm;
+
+    const medium_vco_frequency_range = refclk < 2000000;
+
+    var pll_min_frequency: usize = undefined;
+    var pll_max_frequency: usize = undefined;
+    if (medium_vco_frequency_range) {
+        pll_min_frequency = PLL_MEDIUM_MIN_FREQUENCY;
+        pll_max_frequency = PLL_MEDIUM_MAX_FREQUENCY;
+    }
+    else {
+        pll_min_frequency = config.pll_characteristics.wide_min_frequency;
+        pll_max_frequency = config.pll_characteristics.wide_max_frequency;
+    }
+
+    var plln = pll_min_frequency / refclk + 1;
+    var pll_frequency = refclk * plln;
+    var pllp: usize = 1;
+    var pllq: usize = 1;
+    var pllr: usize = 1;
+    while (pll_frequency <= pll_max_frequency) {
+        if ((config.pllp_frequency == 0 or pll_frequency % config.pllp_frequency == 0) and
+            (config.pllq_frequency == 0 or pll_frequency % config.pllq_frequency == 0) and
+            (config.pllr_frequency == 0 or pll_frequency % config.pllr_frequency == 0)) {
+            if (config.pllq_frequency != 0)
+                pllq = pll_frequency / config.pllq_frequency;
+            if (config.pllr_frequency != 0)
+                pllr = pll_frequency / config.pllr_frequency;
+            if (config.pllp_frequency != 0) {
+                pllp = pll_frequency / config.pllp_frequency;
+                if (pllp != 0 and pllp & 1 == 0)
+                    break;
+            } else {
+                break;
+            }
+        }
+        pll_frequency += refclk;
+        plln += 1;
+    }
+    if (pll_frequency > pll_max_frequency)
+        return RccError.PllFrequencyError;
+
+    var pll_clock_range: RccPllRge = undefined;
+    if (refclk < 2000000) {
+        pll_clock_range = ._1to2;
+    } else if (refclk < 4000000) {
+        pll_clock_range = ._2to4;
+    } else if (refclk < 8000000) {
+        pll_clock_range = ._4to8;
+    } else {
+        pll_clock_range = ._8to16;
+    }
+
+    const pllno = @backingInt(pll);
+    rcc.pllcfgr[pllno] = RccPllCfgr{
+        .src = .hse,
+        .pen = config.pllp_frequency != 0,
+        .qen = config.pllq_frequency != 0,
+        .ren = config.pllr_frequency != 0,
+        .vcosel = medium_vco_frequency_range,
+        .rge = pll_clock_range,
+        .m = config.pllm
+    };
+
+    rcc.plldiv[pllno].divr = RccPllDivr{
+        .divn = @truncate(plln - 1),
+        .divp = @truncate(pllp - 1),
+        .divq = @truncate(pllq - 1),
+        .divr = @truncate(pllr - 1)
+    };
+
+    pllOn(pll);
+}
+
+pub fn init(config: *const RccInit) RccError!void {
+    if (config.pll1_init.hse_frequency == 0 or config.pll1_init.pllm == 0 or config.pll1_init.pllp_frequency == 0)
+        return RccError.InvalidConfig;
+
+    hseOn(config.hsebypass);
+
+    const hclk_frequency = config.pll1_init.pllp_frequency / config.hpre.toInt();
+
+    var flash_latency: u4 = 0;
+    if (hclk_frequency > 100000000)
+    {
+        if (hclk_frequency <= 150000000) {
+            pwr.setVos(.scale2);
+            flash_latency = calculateFlashLatencyVos2(hclk_frequency);
+        }
+        else if (hclk_frequency <= 200000000) {
+            pwr.setVos(.scale1);
+            flash_latency = calculateFlashLatencyVos1(hclk_frequency);
+        }
+        else {
+            pwr.setVos(.scale0);
+            flash_latency = calculateFlashLatencyVos0(hclk_frequency);
+        }
+    }
+    else {
+        pwr.setVos(.scale3);
+        flash_latency = calculateFlashLatencyVos3(hclk_frequency);
+    }
+
+    rcc.cfgr2 = RccCfgr2{
+        .hpre = config.hpre,
+        .ppre1 = config.ppre1,
+        .ppre2 = config.ppre2,
+        .ppre3 = config.ppre3
+    };
+
+    try pllInit(.pll1, &config.pll1_init);
+
+    const wrhighfreq: u2 = @truncate(flash_latency / 2);
+    flash.flash.acr = flash.FlashAcr{
+        .prften = true,
+        .wrhighfreq = wrhighfreq,
+        .latency = flash_latency
+    };
+
+    icache.enable();
+
+    clockSwitch(.pll1);
+}
+
+pub fn getResetCause() []const u8 {
+    const rsr = rcc.rsr;
+    rcc.rsr.rmvf = true; // Clear reset flags after reading
+    if (rsr.lpwrrstf) return "Low Power Reset";
+    if (rsr.wwdgrstf) return "WWDG Reset";
+    if (rsr.iwdgrstf) return "IWDG Reset";
+    if (rsr.sftrstf) return "Software Reset";
+    if (rsr.borrstf) return "BOR Reset";
+    if (rsr.pinrstf) return "PIN Reset";
+    return "Unknown Reset Cause";
+}
+
+pub fn enableUsbClock(source: UsbfsSel) void {
+    rcc.ccipr4.usbfssel = source;
+    rcc.hpenr.apb2.usbfsen = true;
+}
+
+pub fn backupDomainReset() void {
+    rcc.bdcr.vswrst = true;
+    rcc.bdcr.vswrst = false;
+}
 
 fn calculateFlashLatencyVos3(hclk: usize) u4 {
   return @truncate((hclk - 1) / 20000000);

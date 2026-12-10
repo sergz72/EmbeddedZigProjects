@@ -88,15 +88,6 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    // const fmu = b.addModule("fmu", .{
-    //     .root_source_file = b.path("../lib/fmu.zig"),
-    //     .target = target,
-    //     .optimize = optimize,
-    //     .imports = &.{
-    //         .{ .name = "nvic", .module = nvic }
-    //     },
-    // });
-
     const lpi2c = b.addModule("lpi2c", .{
         .root_source_file = b.path("../lib/lpi2c.zig"),
         .target = target,
@@ -105,6 +96,29 @@ pub fn build(b: *std.Build) !void {
 
     const lpspi = b.addModule("lpspi", .{
         .root_source_file = b.path("../lib/lpspi.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const generic_rtc = b.addModule("generic_rtc", .{
+        .root_source_file = b.path("../../../common_lib/rtc/generic_rtc.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const rtc = b.addModule("rtc", .{
+        .root_source_file = b.path("../lib/rtc.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "syscon", .module = syscon },
+            .{ .name = "generic_rtc", .module = generic_rtc },
+            .{ .name = "vbat", .module = vbat }
+        },
+    });
+
+    const els = b.addModule("els", .{
+        .root_source_file = b.path("../lib/els.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -219,6 +233,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "veml7700", .module = veml7700 },
             .{ .name = "cmc", .module = cmc },
             .{ .name = "wwdt", .module = wwdt },
+            .{ .name = "rtc", .module = rtc },
+            .{ .name = "els", .module = els },
         }
     });
 
@@ -295,6 +311,17 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const rtc_commands = b.addModule("rtc_commands", .{
+        .root_source_file = b.path("../lib/shell_commands/rtc_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "rtc", .module = rtc },
+            .{ .name = "generic_rtc", .module = generic_rtc }
+        }
+    });
+
     const exe = b.addExecutable(.{
         .name = "mcxn236_tests.elf",
         .root_module = b.createModule(.{
@@ -315,6 +342,7 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "veml7700_commands", .module = veml7700_commands },
                 .{ .name = "spi_memory", .module = spi_memory },
                 .{ .name = "spi_memory_commands", .module = spi_memory_commands },
+                .{ .name = "rtc_commands", .module = rtc_commands }
             }
         }),
     });

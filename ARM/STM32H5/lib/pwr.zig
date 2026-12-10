@@ -253,28 +253,28 @@ pub const Pwr = extern struct {
     reserved3: [43]u32,
     seccfgr: PwrSeccfgr,
     privcfgr: PwrPrivcfgr,
+};
 
-    pub fn setVos(self: *volatile Pwr, value: Vos) void {
-        self.voscr = PwrVoscr{.vos = value};
-    }
+pub fn setVos(value: Vos) void {
+    pwr.voscr = PwrVoscr{.vos = value};
+}
 
-    pub fn enableUsbPower(self: *volatile Pwr) void {
-        if (dbgmcu.dbgmcu.idcode.dev_id == .h562_563_573) {
-            self.usbscr = PwrUsbscr{.usb33den = true, .usb33sv = true};
-            while (!self.vmsr.usb33rdy) {
-                asm volatile ("nop");
-            }
+pub fn enableUsbPower() void {
+    if (dbgmcu.dbgmcu.idcode.dev_id == .h562_563_573) {
+        pwr.usbscr = PwrUsbscr{.usb33den = true, .usb33sv = true};
+        while (!pwr.vmsr.usb33rdy) {
+            asm volatile ("nop");
         }
     }
+}
 
-    pub fn unlockBackupDomain(self: *volatile Pwr) void {
-        self.dbpcr = PwrDbpcr{.dbp = true};
-    }
+pub fn unlockBackupDomain() void {
+    pwr.dbpcr = PwrDbpcr{.dbp = true};
+}
 
-    pub fn lockBackupDomain(self: *volatile Pwr) void {
-        self.dbpcr = PwrDbpcr{};
-    }
-};
+pub fn lockBackupDomain() void {
+    pwr.dbpcr = PwrDbpcr{};
+}
 
 pub const pwr: *volatile Pwr = @ptrFromInt(PWR_BASE);
 

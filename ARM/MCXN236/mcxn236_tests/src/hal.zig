@@ -11,6 +11,7 @@ const scd4x = @import("scd4x");
 const veml = @import("veml7700");
 const cmc = @import("cmc");
 const wwdt = @import("wwdt");
+const rtc = @import("rtc");
 
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
@@ -52,24 +53,16 @@ export fn SystemInit() callconv(.c) void {
     board.initLightSensor();
     board.initSensorI2c();
     initTimer();
+    //if (!rtc.init(true)) {
+    //    board.ledRedOn();
+    //    while (true) {}
+    //}
     initWwdt0();
 }
 
 pub fn startTimer() void {
     TIMER_INSTANCE.tcr = ctimer.Tcr{.cen = true};
 }
-
-// pub fn flashWrite(address: usize, data: []u8) fmu.FmuError!void {
-//     if (data.len > 64) {
-//         try fmu.writePages(address, data);
-//     } else {
-//         try fmu.writePhrases(address, data);
-//     }
-// }
-
-// pub fn flashSectorErase(address: usize) fmu.FmuError!void {
-//     try fmu.sectorErase(address);
-// }
 
 const FlashError = error{SpiError};
 

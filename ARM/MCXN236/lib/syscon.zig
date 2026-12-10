@@ -701,7 +701,7 @@ pub const Syscon = extern struct {
     sai0clkdiv: Saiclkdiv,
     sai1clkdiv: Saiclkdiv,
     reserved39: [98]u32,
-    ctrl: ClockCtrl,
+    clock_ctrl: ClockCtrl,
     reserved44: [69]u32,
     i3c1fclksel: I3cfclksel,
     reserved45: [3]u32,

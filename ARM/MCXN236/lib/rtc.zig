@@ -1,4 +1,10 @@
+const syscon = @import("syscon");
+const generic_rtc = @import("generic_rtc");
+const vbat = @import("vbat");
+
 const RTC0_BASE = 0x4004C000;
+
+const BASE_YEAR: i32 = 2112;
 
 pub const Month = enum(u4) {
     reserved = 0,
@@ -19,7 +25,7 @@ pub const Month = enum(u4) {
 pub const Yearmon = bitpack struct(u16) {
     mon_cnt: Month = .january,
     reserved0: u4 = 0,
-    yrofst: u8 = 0,
+    yrofst: i8 = 0,
 };
 
 pub const Dow = enum(u3) {
@@ -106,7 +112,15 @@ pub const Ctrl = bitpack struct(u16) {
     reserved3: u1 = 0,
 };
 
-pub const Status = bitpack struct(u16) {
+pub const Status8 = bitpack struct(u8) {
+    inval_bit: bool = false,
+    write_prot_en: bool = false,
+    reserved0: u3 = 0,
+    cmp_int: bool = false,
+    we: u2 = 0
+};
+
+pub const Status16 = bitpack struct(u16) {
     inval_bit: bool = false,
     write_prot_en: bool = false,
     reserved0: u3 = 0,
@@ -116,6 +130,11 @@ pub const Status = bitpack struct(u16) {
     reserved1: u2 = 0,
     cmp_done: bool = false,
     reserved2: u4 = 0,
+};
+
+pub const Status = extern union {
+    status8: Status8,
+    status16: Status16
 };
 
 pub const Ir = bitpack struct(u16) {
@@ -182,6 +201,82 @@ pub const Rtc = extern struct {
     day: DstDay,
     compen: Compen,
 };
+
+pub const InternalRtcError = error{
+    NotImplemented,
+    InvalidTime,
+};
+
+pub const RtcError = InternalRtcError || generic_rtc.RtcDataError;
+
+pub fn init(clk32768: bool) bool {
+    vbat.vbat0.oscclke = vbat.Oscclke{.clke = 1};
+    syscon.syscon0.ahbclkctrlset1 = syscon.Ahbclkctrl1{.rtc = true};
+    syscon.syscon0.clock_ctrl.fro1mhz_ena = true;
+    syscon.syscon0.clock_ctrl.fro1mhz_clk_ena = true;
+    _ = clk32768;
+    if (!unlock()) {
+        return false;
+    }
+    //rtc0.ctrl = Ctrl{ .clk_sel = clk32768 };
+    //return lock();
+    return true;
+}
+
+pub fn unlock() bool {
+    for (0..256) |_| {
+        if (!rtc0.status.status8.write_prot_en) {
+            return true;
+        }
+        rtc0.status.status8 = Status8{ .we = 0 };
+        rtc0.status.status8 = Status8{ .we = 1 };
+        rtc0.status.status8 = Status8{ .we = 3 };
+        rtc0.status.status8 = Status8{ .we = 2 };
+    }
+    return false;
+}
+
+pub fn lock() bool {
+    for (0..256) |_| {
+        rtc0.status.status8 = Status8{ .we = 0 };
+        if (rtc0.status.status16.write_prot_en) {
+            return true;
+        }
+    }
+    return false;
+}
+
+pub fn setTime(data: *generic_rtc.RtcData, timeout: usize) RtcError!void {
+    _ = data;
+    _ = timeout;
+    return InternalRtcError.NotImplemented;
+} 
+
+pub fn getTime(rtc_data: *generic_rtc.RtcData) RtcError!void {
+    if (rtc0.status.status16.inval_bit) {
+        return InternalRtcError.InvalidTime;
+    }
+    while (true) {
+        const ym = rtc0.yearmon;
+        const days = rtc0.days;
+        const hourmin = rtc0.hourmin;
+        const sec = rtc0.seconds;
+        const ym2 = rtc0.yearmon;
+        const days2 = rtc0.days;
+        const hourmin2 = rtc0.hourmin;
+        if (ym == ym2 and days == days2 and hourmin == hourmin2) {
+            rtc_data.seconds = sec.sec_cnt;
+            rtc_data.minutes = hourmin.min_cnt;
+            rtc_data.hours = hourmin.hour_cnt;
+            rtc_data.day = days.day_cnt;
+            rtc_data.month = @bitCast(@as(u8, @backingInt(ym.mon_cnt)));
+            rtc_data.year = @bitCast(BASE_YEAR + ym.yrofst);
+            rtc_data.wday = @bitCast(@as(u8, @backingInt(days.dow)));
+            rtc_data.buildYDay();
+            return;
+        }
+    }
+}
 
 pub const rtc0: *volatile Rtc = @ptrFromInt(RTC0_BASE);
 

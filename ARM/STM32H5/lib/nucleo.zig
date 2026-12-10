@@ -108,6 +108,7 @@ var usart_callback: *const fn(u8) void = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usartDmaStart,
     .delayms = system_timer.delayms,
+    .get_transfer_length = &dma_sender.getTransferLength,
 };
 
 pub inline fn ledGreenOn() void {
@@ -145,7 +146,7 @@ pub inline fn ledRedOff() void {
 pub fn initClock(cpu_frequency: usize, pll_characteristics: rcc.PllCharacteristics) void {
     rcc_init.pll1_init.pllp_frequency = cpu_frequency;
     rcc_init.pll1_init.pll_characteristics = pll_characteristics;
-    rcc.rcc.init(&rcc_init) catch {
+    rcc.init(&rcc_init) catch {
         while (true) {}
     };
     cpu.cpu.current_frequency = cpu_frequency;
@@ -176,7 +177,7 @@ pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutO
     try dma_sender_instance.init(buffer_size, allocator);
     rcc.rcc.hpenr.ahb1.gpdma1en = true;
     gpdma.gpdma1.channels[0].initMemoryToPeripheral8(@intFromPtr(&USART_INSTANCE.tdr), .usart3_tx);
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.GPDMA1_Channel0.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.GPDMA1_Channel0.toU8());
 }
 
 pub fn initUsart(baud: u32, callback: *const fn(u8) void, use_dma: bool) void {
@@ -199,7 +200,7 @@ pub fn initUsart(baud: u32, callback: *const fn(u8) void, use_dma: bool) void {
         USART_INSTANCE.init(baud, cpu.cpu.pclk1_frequency);
         usart_writer.usart_writer.writeCharFunc = usartWrite;
     }
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.USART3.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.USART3.toU8());
 }
 
 pub fn initArduinoI2c() void {
@@ -235,7 +236,7 @@ pub fn arduinoSpiCsSet(state: bool) void {
 
 pub fn init(led_green_pa5: bool, cpu_frequency: usize, pll_characteristics: rcc.PllCharacteristics) void {
     initClock(cpu_frequency, pll_characteristics);
-    system_timer.delay_init(system_timer.init_div8);
+    system_timer.delayInit(system_timer.init_div8);
     initLeds(led_green_pa5);
     initButton();
 }
@@ -267,9 +268,8 @@ pub fn usartFlushDma() void {
     dma_sender_instance.start();
 }
 
-fn usartDmaStart(data: []const u8) usize {
+fn usartDmaStart(data: []const u8) void {
     gpdma.gpdma1.channels[0].startTransferMemoryToPeripheral8(data);
-    return data.len;
 }
 
 export fn GPDMA1_Channel0_IRQHandler() callconv(.c) void {

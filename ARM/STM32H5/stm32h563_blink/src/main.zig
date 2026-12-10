@@ -29,7 +29,7 @@ inline fn initTimer() void {
     TIMER_INSTANCE.psc = @truncate(cpu.cpu.pclk1_frequency / 10000 - 1);
     TIMER_INSTANCE.arr = 10000 - 1; //1 second interval
     TIMER_INSTANCE.dier = .{.u = true};
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.TIM7.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.TIM7.toU8());
     timer_interrupt = false;
 }
 
@@ -39,7 +39,7 @@ inline fn startTimer() void {
 
 export fn SystemInit() callconv(.c) void {
     board.init(false, 48000000, rcc.PllCharacteristicsH563);
-    board.initUsart(115200, &usart_callback);
+    board.initUsart(115200, &usart_callback, false);
     initTimer();
 }
 
