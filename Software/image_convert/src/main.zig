@@ -94,7 +94,19 @@ pub fn main(init: std.process.Init) !void {
         const file = try dir.createFile(io, binary_file, .{});
         defer file.close(io);
         var writer = file.writer(io, &buffer);
-        try writer.interface.writeAll(bytes);
+        if (std.mem.endsWith(u8, binary_file, ".zig")) {
+            _ = try writer.interface.write("pub const init_image = [_] align(2) u8{\n    ");
+            for (bytes, 0..) |b, i| {
+                try writer.interface.print("0x{x:0>2},", .{b});
+                if (i & 0x0F == 0x0F) {
+                    _ = try writer.interface.write("\n    ");
+                }
+            }
+            _ = try writer.interface.write("};\n");
+            try writer.interface.flush();
+        } else {
+            try writer.interface.writeAll(bytes);
+        }
     }
 
     if (!std.mem.eql(u8, hub75_file, "-")) {
