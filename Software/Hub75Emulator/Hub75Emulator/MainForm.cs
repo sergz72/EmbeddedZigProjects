@@ -17,7 +17,7 @@ namespace Hub75Emulator
             _colors = colors;
             
             Title = "HUB75 Emulator";
-            Size = new Size(_config.Width * Zoom, Program.Height * Zoom);
+            Size = new Size(_config.Width * Zoom, Hub75Constants.Height * Zoom);
             Resizable = false;
 
             _drawable = new Drawable();
@@ -25,7 +25,7 @@ namespace Hub75Emulator
             {
                 var g = e.Graphics;
                 var colorIdx = 0;
-                for (var y = 0; y < Program.Height; y++)
+                for (var y = 0; y < Hub75Constants.Height; y++)
                 {
                     for (var x = 0; x < _config.Width; x++)
                     {

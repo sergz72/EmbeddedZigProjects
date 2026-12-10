@@ -21,8 +21,6 @@ namespace Hub75Emulator
     
     class Program
     {
-        public const int Height = 64;
-        
         [STAThread]
         static void Main(string[] args)
         {
@@ -35,7 +33,7 @@ namespace Hub75Emulator
             var config = JsonSerializer.Deserialize<Configuration>(jsonString) ??
                    throw new Exception("Invalid configuration file");
             var data = File.ReadAllBytes(args[1]);
-            var colors = args[1].EndsWith(".bin") ? ConvertBinary(data, config) : ConvertHub75(data, config);
+            var colors = args[1].EndsWith(".bin") ? ConvertBinary(data, config) : new Hub75<Hub75RawData1>(config).Convert(data);
             
             var app = new Application(Eto.Platform.Detect);
             // Wpf doesn't follow the system light/dark theme unless asked to
@@ -47,21 +45,14 @@ namespace Hub75Emulator
         static Color[] ConvertBinary(byte[] data, Configuration config)
         {
             var shorts = MemoryMarshal.Cast<byte, short>(data).ToArray();
-            var size = config.Width * Height;
+            var size = config.Width * Hub75Constants.Height;
             if (shorts.Length != size)
                 throw new Exception("Invalid data size");
-            var colors = shorts.Select(s => Color.FromRgb(ToRGB(s))).ToArray();
+            var colors = shorts.Select(s => Color.FromRgb(ToRgb(s))).ToArray();
             return colors;
         }
-
-        static Color[] ConvertHub75(byte[] data, Configuration config)
-        {
-            var shorts = MemoryMarshal.Cast<byte, short>(data).ToArray();
-            var colors = new Color[config.Width * Height];
-            return colors;
-        }
-
-        static int ToRGB(short rgb565)
+        
+        private static int ToRgb(short rgb565)
         {
             var b = rgb565 & 0x1F;
             var g = (rgb565 >> 5) & 0x3F;
