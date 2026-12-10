@@ -1,11 +1,6 @@
 const GPDMA1_BASE = 0x40020000;
 const GPDMA2_BASE = 0x40021000;
 
-pub const GpdmaLbar = bitpack struct(u32) {
-    reserved0: u16 = 0,
-    lba: u16 = 0,
-};
-
 pub const GpdmaFcr = bitpack struct(u32) {
     reserved0: u8 = 0,
     tcf: bool = false,
@@ -110,8 +105,7 @@ pub const GpdmaTr2 = bitpack struct(u32) {
 };
 
 pub const GpdmaLlr = bitpack struct(u32) {
-    reserved0: u2 = 0,
-    la: u14 = 0,
+    la: u16 = 0,
     ull: bool = false,
     reserved1: u8 = 0,
     ub2: bool = false,
@@ -284,8 +278,17 @@ pub const GpdmaReqsel = enum(u8) {
     i3c2_rs = 139
 };
 
+pub const GpdmaLinkedListItem = extern struct {
+    tr1: GpdmaTr1,
+    tr2: GpdmaTr2,
+    br1: GpdmaBr1,
+    sar: u32,
+    dar: u32,
+    llr: GpdmaLlr
+};
+
 pub const GpdmaChannel = extern struct {
-    lbar: GpdmaLbar,
+    lbar: u32,
     reserved1: [2]u32,
     fcr: GpdmaFcr,
     sr: GpdmaSr,
@@ -316,8 +319,19 @@ pub const GpdmaChannel = extern struct {
     }
     pub fn startTransferMemoryToPeripheral8(self: *volatile GpdmaChannel, data: []const u8) void {
         self.clearInterruptFlags();
-        self.sar = @intFromPtr(&data[0]);
+        self.sar = @intFromPtr(data.ptr);
         self.br1 = GpdmaBr1{.bndt = @truncate(data.len)};
+        self.cr.en = true;
+    }
+
+    pub fn startLliTransfer(self: *volatile GpdmaChannel, lli: *const GpdmaLinkedListItem) void {
+        self.cr = GpdmaCr{.susp = false, .en = false};
+        self.cr = GpdmaCr{.reset = true};
+        self.cr = GpdmaCr{.dteie = true};
+        const lli_address = @intFromPtr(lli);
+        self.lbar = lli_address;
+        self.llr = GpdmaLlr{.la = @truncate(lli_address), .ub1 = true};
+        self.clearInterruptFlags();
         self.cr.en = true;
     }
 };

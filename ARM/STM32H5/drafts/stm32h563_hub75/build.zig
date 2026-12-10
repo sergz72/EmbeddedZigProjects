@@ -224,7 +224,21 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "interrupts", .module = interrupts },
             .{ .name = "iwdg", .module = iwdg },
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "gpdma", .module = gpdma },
         },
+    });
+
+    const init_image = b.addModule("init_image", .{
+        .root_source_file = b.path("src/init_image.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const hub75 = b.addModule("hub75", .{
+        .root_source_file = b.path("src/hub75.zig"),
+        .target = target,
+        .optimize = optimize
     });
 
     const exe = b.addExecutable(.{
@@ -239,6 +253,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "allocator", .module = allocator },
                 .{ .name = "usb_cdc_impl", .module = usb_cdc_impl },
                 .{ .name = "rcc", .module = rcc },
+                .{ .name = "init_image", .module = init_image },
+                .{ .name = "hub75", .module = hub75 },
             },
         }),
     });
