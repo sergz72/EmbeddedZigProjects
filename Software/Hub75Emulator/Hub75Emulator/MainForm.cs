@@ -5,7 +5,7 @@ namespace Hub75Emulator
 {
     public partial class MainForm : Form
     {
-        private const int Zoom = 4;
+        private const int Zoom = 8;
 
         private readonly Drawable _drawable;
         private readonly Color[] _colors;

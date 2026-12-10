@@ -52,33 +52,46 @@ internal class ShiftLatch
     }
 }
 
-internal struct Color32()
+internal struct Color32(int r, int g, int b)
 {
-    private int _r = 0;
-    private int _g = 0;
-    private int _b = 0;
+    private int _r = r;
+    private int _g = g;
+    private int _b = b;
 
-    internal void IncrementR()
+    public Color32(): this(0, 0, 0)
     {
-        _r++;
     }
     
-    internal void IncrementG()
+    public Color32(Color32 c): this(c._r, c._g, c._b)
     {
-        _g++;
     }
     
-    internal void IncrementB()
+    internal void IncrementR(int n)
     {
-        _b++;
+        _r += n;
+    }
+    
+    internal void IncrementG(int n)
+    {
+        _g += n;
+    }
+    
+    internal void IncrementB(int n)
+    {
+        _b += n;
     }
 
-    internal Color Normalize(int numValues)
+    internal static Color Normalize(Color32 c, int numValues)
     {
-        var r = _r * 255 / numValues;
-        var g = _g * 255 / numValues;
-        var b = _b * 255 / numValues;
+        var r = Math.Clamp(c._r * 255 / numValues, 0, 255);
+        var g = Math.Clamp(c._g * 255 / numValues, 0, 255);
+        var b = Math.Clamp(c._b * 255 / numValues, 0, 255);
         return Color.FromArgb(r, g, b);
+    }
+
+    public override string ToString()
+    {
+        return $"({_r}, {_g}, {_b})";
     }
 }
 
@@ -109,14 +122,14 @@ internal class ShiftLatchTripple
         _b.Latch();
     }
 
-    internal Color32 ModifyColor(int bit, Color32 c)
+    internal Color32 ModifyColor(int bit, Color32 c, int n)
     {
         var r = _r.GetBit(bit);
         var g = _g.GetBit(bit);
         var b = _b.GetBit(bit);
-        if (r != 0) c.IncrementR();
-        if (g != 0) c.IncrementG();
-        if (b != 0) c.IncrementB();
+        if (r != 0) c.IncrementR(n);
+        if (g != 0) c.IncrementG(n);
+        if (b != 0) c.IncrementB(n);
         return c;
     }
 }
@@ -128,7 +141,7 @@ public static class Hub75Constants
 
 public class Hub75<T>(Configuration config) where T: RawData, new()
 {
-    public Color[] Convert(byte[] data)
+    public Color[] Convert(byte[] data, int coefficient = 100)
     {
         var rgb0 = new ShiftLatchTripple();
         var rgb1 = new ShiftLatchTripple();
@@ -163,23 +176,24 @@ public class Hub75<T>(Configuration config) where T: RawData, new()
                 rgb1.Latch();
                 numClocks = 0;
             }
-            if (rawData.GetOe())
+            if (!rawData.GetOe())
             {
                 var rowNumber = rawData.GetRowNumber();
                 for (var x = 0; x < config.Width; x++)
                 {
                     var colorIdx = rowNumber * config.Width + x;
                     var c = colors[colorIdx];
-                    colors[colorIdx] = rgb0.ModifyColor(x, c);
+                    var xx = config.Width - x - 1;
+                    colors[colorIdx] = rgb0.ModifyColor(xx, c, coefficient);
                     colorIdx = (rowNumber + 32) * config.Width + x;
                     c = colors[colorIdx];
-                    colors[colorIdx] = rgb1.ModifyColor(x, c);
+                    colors[colorIdx] = rgb1.ModifyColor(xx, c, coefficient);
                 }
             }
             prevClk = clk;
             prevLatch = latch;
             prevData = rawData;
         }
-        return colors.Select(c => c.Normalize(shorts.Length)).ToArray();
+        return colors.Select(c => Color32.Normalize(c, shorts.Length)).ToArray();
     }
 }
