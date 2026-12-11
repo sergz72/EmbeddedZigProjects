@@ -13,6 +13,8 @@ const cpu = @import("cpu");
 const lpi2c = @import("lpi2c");
 const lpspi = @import("lpspi");
 const usart_writer = @import("usart_writer");
+const dma_sender = @import("dma_sender");
+const dma = @import("dma");
 
 const LED_GPIO = gpio.gpio4;
 const LED_RED_GPIO_PIN = 18;
@@ -98,6 +100,11 @@ const FLASH_SPI_CS_PIN_MASK = 1 << FLASH_SPI_CS_PIN;
 pub const panic = std.debug.no_panic;
 
 var usart_callback: *const fn(u8) void = undefined;
+var dma_sender_instance = dma_sender.DmaSender {
+    .dma_start = &uartDmaStart,
+    .delayms = system_timer.delayms,
+    .get_transfer_length = &dma_sender.getTransferLength,
+};
 
 pub inline fn ledGreenOn() void {
     LED_GPIO.clearPins(LED_GREEN_GPIO_PIN_MASK);
@@ -153,7 +160,7 @@ pub fn initClock() void {
         while (true) {}
     }
     scg.switchMainClockTo(.apll);
-    system_timer.delay_init(system_timer.init_div1);
+    system_timer.delayInit(system_timer.init_div1);
     syscon.syscon0.pllclkdiv = syscon.Clkdiv{.halt = false};
     syscon.syscon0.pllclkdivsel = .pll0;
 }
@@ -168,7 +175,14 @@ pub fn initGpio() void {
     LED_GPIO.setAsOutput(LED_RED_GPIO_PIN_MASK | LED_BLUE_GPIO_PIN_MASK | LED_GREEN_GPIO_PIN_MASK);
 }
 
-pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
+pub fn uartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    try dma_sender_instance.init(buffer_size, allocator);
+    syscon.syscon0.ahbclkctrlset0 = syscon.Ahbclkctrl0{.dma0 = true};
+    dma.dma0.tcd[0].initMemoryToPeripheral8(@intFromPtr(&UART_INSTANCE.data), .flexcomm4_tx);
+    nvic.enableInterrupt(interrupts.Interrupt.EDMA_0_CH0.toU8());
+}
+
+pub fn initUart(baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
     usart_callback = callback;
     syscon.syscon0.ahbclkctrlset0 = syscon.Ahbclkctrl0{.port1 = true};
     syscon.syscon0.ahbclkctrlset1 = syscon.Ahbclkctrl1{.fc4 = true};
@@ -177,9 +191,14 @@ pub fn initUart(baud: usize, callback: *const fn(u8) void) void {
     UART_PORT.pcr[UART_RX_PIN] = port.Pcr{.mux = 2, .ibe = true};
     UART_PORT.pcr[UART_TX_PIN] = port.Pcr{.mux = 2, .ibe = true};
     USART_FLEXCOMM.pselid = lp_flexcomm.Pselid{.persel = .uart};
-    lpuart.lpuart4.init(baud, cpu.cpu.current_frequency);
+    lpuart.lpuart4.init(baud, cpu.cpu.current_frequency, use_dma);
     nvic.enableInterrupt(interrupts.Interrupt.LP_FLEXCOMM4.toU8());
-    usart_writer.usart_writer.writeCharFunc = uartWrite;
+    if (use_dma) {
+        usart_writer.usart_writer.writeCharFunc = uartWriteDma;
+        usart_writer.usart_writer.writeFlushFunc = uartFlushDma;
+    } else {
+        usart_writer.usart_writer.writeCharFunc = uartWrite;
+    }
 }
 
 pub fn initArduinoI2c() void {
@@ -264,6 +283,28 @@ pub fn init() void {
 
 pub fn uartWrite(byte: u8) void {
     UART_INSTANCE.write(byte);
+}
+
+pub fn shellWriteCharDma(byte: u8) void {
+    uartWriteDma(byte);
+    uartFlushDma();
+}
+
+pub fn uartWriteDma(byte: u8) void {
+    dma_sender_instance.sendChar(byte);
+}
+
+pub fn uartFlushDma() void {
+    dma_sender_instance.start();
+}
+
+fn uartDmaStart(data: []const u8) void {
+    dma.dma0.tcd[0].startTransferMemoryToPeripheral8(data);
+}
+
+export fn EDMA_0_CH0_IRQHandler() callconv(.c) void {
+    dma.dma0.tcd[0].clearInterruptFlags();
+    dma_sender_instance.dmaDone();
 }
 
 export fn LP_FLEXCOMM4_IRQHandler() callconv(.c) void {

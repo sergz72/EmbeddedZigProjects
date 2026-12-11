@@ -176,7 +176,7 @@ pub const ChMux = bitpack struct(u32) {
     reserved0: u25 = 0,
 };
 
-pub const Ssize = enum(u3) {
+pub const Size = enum(u3) {
     _8bit = 0,
     _16bit = 1,
     _32bit = 2,
@@ -185,16 +185,16 @@ pub const Ssize = enum(u3) {
     _32byte = 5
 };
 
-pub const Smod = enum(u5) {
+pub const Mod = enum(u5) {
     disable = 0,
     enable = 1,
 };
 
 pub const TcdAttr = bitpack struct(u16) {
-    dsize: u3 = 0,
-    dmod: u5 = 0,
-    ssize: Ssize = ._8bit,
-    smod: Smod = .disable,
+    dsize:Size = ._8bit,
+    dmod: Mod = .disable,
+    ssize: Size = ._8bit,
+    smod: Mod = .disable,
 };
 
 pub const TcdNbytesMloffno = bitpack struct(u32) {
@@ -264,14 +264,41 @@ pub const DmaTcd = extern struct {
     soff: u16,
     attr: TcdAttr,
     nbytes: TcdNbytesMloff,
-    slast: u32,
+    slast_sda: u32,
     daddr: u32,
     doff: u16,
     citer: TcdIterElink,
-    dlast: u32,
+    dlast_sga: u32,
     dcsr: TcdCsr,
     biter: TcdIterElink,
-    reserved1: [1008]u32
+    reserved1: [1008]u32,
+
+    pub fn initMemoryToPeripheral8(self: *volatile DmaTcd, peripheral_address: u32, mux: DmaMux) void {
+        self.csr = ChCsr{};
+        self.mux = ChMux{.src = mux};
+        self.soff = 1;
+        self.attr = TcdAttr{};
+
+        self.daddr = peripheral_address;
+        self.doff = 0;
+        self.dlast_sga = 0;
+
+        self.nbytes = TcdNbytesMloff{.no = .{ .nbytes = 1 }};
+        self.dcsr = TcdCsr{.dreq = true, .intmajor = true};
+    }
+
+    pub inline fn clearInterruptFlags(self: *volatile DmaTcd) void {
+        self.int = 1;
+        self.es = ChEs{.err = true};
+    }
+
+    pub fn startTransferMemoryToPeripheral8(self: *volatile DmaTcd, data: []const u8) void {
+        self.saddr = @intFromPtr(data.ptr);
+        self.slast_sda = 0;
+        self.citer = TcdIterElink{.no = .{ .iter = @truncate(data.len) }};
+        self.biter = TcdIterElink{.no = .{ .iter = @truncate(data.len) }};
+        self.csr = ChCsr{.erq = true};
+    }
 };
 
 pub const Dma = extern struct {

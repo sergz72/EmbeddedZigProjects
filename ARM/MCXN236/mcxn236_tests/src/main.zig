@@ -32,6 +32,8 @@ const spi_chip_init: spi_memory.SpiMemoryInit = .{.memory_type = .flash, .addres
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
+    board.uartDmaInit(10*1024, a) catch { while (true){} };
+
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     system_commands.registerCommands(hal.sh) catch { while (true){} };
     flash_commands.registerCommands(hal.sh) catch { while (true){} };

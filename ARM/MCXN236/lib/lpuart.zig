@@ -345,12 +345,13 @@ pub const Lpuart = extern struct {
     tcbr: [128]Tcbr,
     tdbr: [256]Tdbr,
 
-    pub fn init(self: *volatile Lpuart, baud: usize, clock_frequency: usize) void {
+    pub fn init(self: *volatile Lpuart, baud: usize, clock_frequency: usize, tx_dma: bool) void {
         self.global = Global{ .rst = true };
         self.global = Global{};
         self.baud = Baud{
             .sbr = @truncate(clock_frequency / (baud * 16)),
             .osr = 15, // oversampling ratio = 16
+            .tdmae = tx_dma
         };
         self.ctrl = Ctrl{ .re = true, .te = true, .rie = true };
     }

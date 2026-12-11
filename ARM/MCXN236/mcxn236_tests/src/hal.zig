@@ -46,7 +46,7 @@ fn initWwdt0() void {
 
 export fn SystemInit() callconv(.c) void {
     board.init();
-    board.initUart(115200, uart_callback);
+    board.initUart(115200, uart_callback, true);
     board.initArduinoI2c();
     board.initArduinoSpi();
     board.initFlashSpi();

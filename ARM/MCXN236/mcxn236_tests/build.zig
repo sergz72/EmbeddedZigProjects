@@ -138,6 +138,12 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const scb = b.addModule("scb", .{
         .root_source_file = b.path("../../lib/scb.zig"),
         .target = target,
@@ -168,6 +174,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/FRDM_MCXN236.zig"),
         .target = target,
@@ -189,6 +201,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "interrupts", .module = interrupts },
             .{ .name = "cpu", .module = cpu },
             .{ .name = "usart_writer", .module = usart_writer },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "dma_sender", .module = dma_sender }
         },
     });
 
