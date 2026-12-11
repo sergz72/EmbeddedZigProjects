@@ -1,0 +1,4 @@
+device PIC32CK2051SG01064
+hwtool pkobnano -p
+program "zig-out/bin/PIC32CK2051SG01064_blink.elf"
+quit

@@ -1,0 +1,14 @@
+.{
+    .name = .PIC32CK2051SG01064_blink,
+    .version = "0.0.1",
+    .fingerprint = 0x1b30807d87199eb2, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.0-dev.2131+d08989840",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        // For example...
+        //"LICENSE",
+        //"README.md",
+    },
+}

@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Cortex Debug (pyOCD)",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/zig-out/bin/PIC32CK2051SG01064_blink.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "servertype": "pyocd",
+            "targetId": "PIC32CK2051SG01064", 
+            "interface": "swd",
+            "svdFile": "${workspaceFolder}/../PIC32CK2051SG01064.svd",
+            "overrideGDBServerStartedRegex": "Server 0: Listening on port \\d+"
+        }
+    ]
+}
+
