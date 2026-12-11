@@ -13,11 +13,23 @@ const hub75_config = hub75.Config{
     .brightness = 10
 };
 
+var dma_buffer: []u16 = undefined;
+
 fn cdcRxCallback(data: []const u8) void {
     for (data) |c| {
         _ = c;
         //todo: handle received character
     }
+}
+
+fn hub75Convert(image: []const u8) void {
+    board.ledYellowOn();
+    if (!hub75.convert(image, dma_buffer, &hub75_config)) {
+        board.ledRedOn();
+        hal.stopHub75Dma();
+        while (true) {}
+    }
+    board.ledYellowOff();
 }
 
 export fn main() callconv(.c) noreturn {
@@ -28,14 +40,11 @@ export fn main() callconv(.c) noreturn {
         while (true){}
     };
 
-    const dma_buffer = a.alloc(u16, hub75.getArraySize(&hub75_config)) catch {
+    dma_buffer = a.alloc(u16, hub75.getArraySize(&hub75_config)) catch {
         board.ledRedOn();
         while (true){}
     };
-    if (!hub75.convert(&init_image.init_image, dma_buffer, &hub75_config)) {
-        board.ledRedOn();
-        while (true) {}
-    }
+    hub75Convert(&init_image.init_image);
     hal.startHub75Dma(dma_buffer);
 
     hal.startTimer();

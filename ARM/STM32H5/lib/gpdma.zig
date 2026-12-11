@@ -284,6 +284,13 @@ pub const GpdmaLliMemoryToPeripheral = extern struct {
     llr: GpdmaLlr
 };
 
+pub const GpdmaLliTransferMemoryToPeripheralInit = struct {
+    reqsel: GpdmaReqsel,
+    lli: *const GpdmaLliMemoryToPeripheral,
+    size: GpdmaDwLog2,
+    peripheral_address: u32
+};
+
 pub const GpdmaChannel = extern struct {
     lbar: u32,
     reserved1: [2]u32,
@@ -321,17 +328,22 @@ pub const GpdmaChannel = extern struct {
         self.cr.en = true;
     }
 
-    pub fn prepareLliTransferMemoryToPeripheral(self: *volatile GpdmaChannel, reqsel: GpdmaReqsel, lli: *const GpdmaLliMemoryToPeripheral, size: GpdmaDwLog2) void {
+    pub fn prepareLliTransferMemoryToPeripheral(self: *volatile GpdmaChannel, init_data: *const GpdmaLliTransferMemoryToPeripheralInit) void {
         self.cr = GpdmaCr{.susp = false, .en = false};
         self.cr = GpdmaCr{.reset = true};
         self.cr = GpdmaCr{.tcie = true, .dteie = true};
-        self.tr1 = GpdmaTr1{.sinc = true, .sdw_log2 = size, .ddw_log2 = size};
-        self.tr2 = GpdmaTr2{.dreq = true, .reqsel = reqsel};
-        const lli_address = @intFromPtr(lli);
+        self.tr1 = GpdmaTr1{.sinc = true, .sdw_log2 = init_data.size, .ddw_log2 = init_data.size};
+        self.tr2 = GpdmaTr2{.dreq = true, .reqsel = init_data.reqsel};
+        self.dar = init_data.peripheral_address;
+        const lli_address = @intFromPtr(init_data.lli);
         self.lbar = lli_address;
         self.llr = GpdmaLlr{.la = @truncate(lli_address), .ub1 = true, .usa = true, .ull = true};
         self.clearInterruptFlags();
         self.cr.en = true;
+    }
+
+    pub fn disable(self: *volatile GpdmaChannel) void {
+        self.cr.en = false;
     }
 };
 
