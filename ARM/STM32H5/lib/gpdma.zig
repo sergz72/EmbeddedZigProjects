@@ -278,12 +278,9 @@ pub const GpdmaReqsel = enum(u8) {
     i3c2_rs = 139
 };
 
-pub const GpdmaLinkedListItem = extern struct {
-    tr1: GpdmaTr1,
-    tr2: GpdmaTr2,
+pub const GpdmaLliMemoryToPeripheral = extern struct {
     br1: GpdmaBr1,
     sar: u32,
-    dar: u32,
     llr: GpdmaLlr
 };
 
@@ -324,13 +321,15 @@ pub const GpdmaChannel = extern struct {
         self.cr.en = true;
     }
 
-    pub fn startLliTransfer(self: *volatile GpdmaChannel, lli: *const GpdmaLinkedListItem) void {
+    pub fn prepareLliTransferMemoryToPeripheral(self: *volatile GpdmaChannel, reqsel: GpdmaReqsel, lli: *const GpdmaLliMemoryToPeripheral, size: GpdmaDwLog2) void {
         self.cr = GpdmaCr{.susp = false, .en = false};
         self.cr = GpdmaCr{.reset = true};
-        self.cr = GpdmaCr{.dteie = true};
+        self.cr = GpdmaCr{.tcie = true, .dteie = true};
+        self.tr1 = GpdmaTr1{.sinc = true, .sdw_log2 = size, .ddw_log2 = size};
+        self.tr2 = GpdmaTr2{.dreq = true, .reqsel = reqsel};
         const lli_address = @intFromPtr(lli);
         self.lbar = lli_address;
-        self.llr = GpdmaLlr{.la = @truncate(lli_address), .ub1 = true};
+        self.llr = GpdmaLlr{.la = @truncate(lli_address), .ub1 = true, .usa = true, .ull = true};
         self.clearInterruptFlags();
         self.cr.en = true;
     }

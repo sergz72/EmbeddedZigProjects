@@ -10,7 +10,8 @@ const iwdg = @import("iwdg");
 const gpio = @import("gpio");
 const gpdma = @import("gpdma");
 
-const TIMER_INSTANCE = tim.tim7;
+const PERIODIC_TIMER_INSTANCE = tim.tim7;
+const HUB75_TIMER_INSTANCE = tim.tim6;
 
 const HUB75_PORT = gpio.gpioe;
 const HUB75_R0_PIN = 0;
@@ -45,30 +46,41 @@ const HUB75_GPIO_INIT: gpio.GpioInit = .{
     .mode = .output,
     .speed = .very_high
 };
+const HUB75_REFRESH_FREQUENCY = 50;
 
 var led_status: bool = undefined;
 pub var timer_interrupt: bool = undefined;
-var lli: [8]gpdma.GpdmaLinkedListItem = undefined;
+var lli: [8]gpdma.GpdmaLliMemoryToPeripheral = undefined;
 
 export fn TIM7_IRQHandler() callconv(.c) void {
-    if (TIMER_INSTANCE.sr.u) {
+    if (PERIODIC_TIMER_INSTANCE.sr.u) {
         timer_interrupt = true;
         // clear interrupt flag
-        TIMER_INSTANCE.sr = tim.Timr{};
+        PERIODIC_TIMER_INSTANCE.sr = tim.Timr{};
     }
 }
 
-inline fn initTimer() void {
+inline fn initPeriodicTimer() void {
     rcc.rcc.hpenr.apb1l.tim7en = true;
-    TIMER_INSTANCE.psc = @truncate(cpu.cpu.pclk1_frequency / 10000 - 1);
-    TIMER_INSTANCE.arr = 10000 - 1; //1 second interval
-    TIMER_INSTANCE.dier = .{.u = true};
+    PERIODIC_TIMER_INSTANCE.psc = @truncate(cpu.cpu.pclk1_frequency / 10000 - 1);
+    PERIODIC_TIMER_INSTANCE.arr = 10000 - 1; //1 second interval
+    PERIODIC_TIMER_INSTANCE.dier = .{.u = true};
     nvic.enableInterrupt(interrupts.Interrupt.TIM7.toU8());
     timer_interrupt = false;
 }
 
+inline fn initHub75Timer(frequency: usize) void {
+    rcc.rcc.hpenr.apb1l.tim6en = true;
+    HUB75_TIMER_INSTANCE.psc = 0;
+    HUB75_TIMER_INSTANCE.arr = cpu.cpu.pclk1_frequency / frequency - 1;
+}
+
 pub inline fn startTimer() void {
-    TIMER_INSTANCE.cr1 = .{.cen = true, .arpe = true};
+    PERIODIC_TIMER_INSTANCE.cr1 = .{.cen = true, .arpe = true};
+}
+
+pub inline fn startHub75Timer() void {
+    HUB75_TIMER_INSTANCE.cr1 = .{.cen = true, .arpe = true};
 }
 
 fn initClock() void {
@@ -91,9 +103,9 @@ fn initHub75() void {
 
 export fn SystemInit() callconv(.c) void {
     led_status = false;
-    board.init(false, 48000000, rcc.PllCharacteristicsH563);
+    board.init(false, 96000000, rcc.PllCharacteristicsH563);
     initClock();
-    initTimer();
+    initPeriodicTimer();
     initHub75();
     //if (!iwdg.iwdg.init(10000)) {
     //    while (true) {}
@@ -114,7 +126,24 @@ pub fn wdtReset() void {
 }
 
 pub fn startHub75Dma(dma_buffer: []u16) void {
-    _ = dma_buffer;
-    //todo: linked list setup
-    //gpdma.gpdma1.channels[0].startLliTransfer(&lli[0]);
+    var len = dma_buffer.len;
+    var buffer_ptr = @intFromPtr(dma_buffer.ptr);
+    for (0..8) |lli_idx| {
+        const llip = &lli[lli_idx];
+        const l = if (len > 0xFFFF) 0xFFFF else len;
+        llip.br1 = gpdma.GpdmaBr1{.bndt = @truncate(l)};
+        llip.sar = buffer_ptr;
+        len -= l;
+        if (len == 0) {
+            llip.llr = gpdma.GpdmaLlr{.la = @truncate(@intFromPtr(&lli[0])), .ub1 = true, .usa = true, .ull = true};
+            break;
+        } else {
+            llip.llr = gpdma.GpdmaLlr{.la = @truncate(@intFromPtr(&lli[lli_idx + 1])), .ub1 = true, .usa = true, .ull = true};
+        }
+        buffer_ptr += l * 2;
+    }
+    const timer_frequency = dma_buffer.len * HUB75_REFRESH_FREQUENCY;
+    initHub75Timer(timer_frequency);
+    gpdma.gpdma1.channels[0].prepareLliTransferMemoryToPeripheral(.tim6_upd, &lli[0], .half_word);
+    startHub75Timer();
 }
