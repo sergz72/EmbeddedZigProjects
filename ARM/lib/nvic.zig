@@ -6,31 +6,37 @@ pub const Nvic = extern struct {
     reserved: u32,
     ictr: u32,
     reserved2: [62]u32,
-    iser: [8]u32,
-    reserved3: [24]u32,
-    icer: [8]u32,
-    reserved4: [24]u32,
-    ispr: [8]u32,
-    reserved5: [24]u32,
-    icpr: [8]u32,
-    reserved6: [24]u32,
-    iabr: [8]u32,
-    reserved7: [56]u32,
-    ipr:  [60]u32,
+    iser: [16]u32,
+    reserved3: [16]u32,
+    icer: [16]u32,
+    reserved4: [16]u32,
+    ispr: [16]u32,
+    reserved5: [16]u32,
+    icpr: [16]u32,
+    reserved6: [16]u32,
+    iabr: [16]u32,
+    reserved7: [16]u32,
+    itns: [16]u32,
+    reserved8: [16]u32,
+    ipr:  [120]u32,
 };
 
-pub fn enableInterrupt(interrupt: u8) void {
+pub fn enableInterrupt(interrupt: u9) void {
+    @setRuntimeSafety(false);
     const shift: u5 = @truncate(interrupt);
     nvic.iser[interrupt >> 5] = @as(u32, 1) << shift;
 }
 
-pub fn disableInterrupt(interrupt: u8) void {
+pub fn disableInterrupt(interrupt: u9) void {
+    @setRuntimeSafety(false);
     const shift: u5 = @truncate(interrupt);
     nvic.icer[interrupt >> 5] = @as(u32, 1) << shift;
 }
 
-pub fn setInterruptPriority(interrupt: u8, priority: u8) void {
+pub fn setInterruptPriority(interrupt: u9, priority: u8) void {
+    @setRuntimeSafety(false);
     const idx = interrupt >> 2;
+    if (idx > 119) return;
     var v = nvic.ipr[idx];
     const shift: u5 = @truncate((interrupt & 0x3) << 3);
     v &= ~(0xFF << shift);
@@ -70,5 +76,5 @@ pub const nvic: *volatile Nvic = @ptrFromInt(NVIC_BASE);
 
 test "sizeof test" {
     const std = @import("std");
-    try std.testing.expectEqual(0x4F0, @sizeOf(Nvic));
+    try std.testing.expectEqual(0x5E0, @sizeOf(Nvic));
 }

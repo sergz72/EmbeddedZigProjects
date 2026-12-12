@@ -50,7 +50,7 @@ pub const PortPmux = bitpack struct(u8) {
     pmuxo: u4 = 0
 };
 
-pub const PortPinCfg = bitpack struct(u8) {
+pub const PortPincfg = bitpack struct(u8) {
     pmuxen: bool = false,
     inen: bool = false,
     pullen: bool = false,
@@ -73,7 +73,7 @@ pub const Port = extern struct {
     wrconfig: PortWrConfig,
     evctrl: PortEvCtrl,
     pmux: [16]PortPmux,
-    pincfg: [32]PortPinCfg,
+    pincfg: [32]PortPincfg,
     intenclr: u32,
     intenset: u32,
     intflag: u32,

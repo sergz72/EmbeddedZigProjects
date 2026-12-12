@@ -42,15 +42,15 @@ var dma_sender_instance = dma_sender.DmaSender {
 };
 
 pub inline fn ledOn() void {
-    port.ports[LED_PORT].outset = LED_PIN_MASK;
+    port.ports_sec[LED_PORT].outset = LED_PIN_MASK;
 }
 
 pub inline fn ledOff() void {
-    port.ports[LED_PORT].outclr = LED_PIN_MASK;
+    port.ports_sec[LED_PORT].outclr = LED_PIN_MASK;
 }
 
 pub inline fn ledToggle() void {
-    port.ports[LED_PORT].outtgl = LED_PIN_MASK;
+    port.ports_sec[LED_PORT].outtgl = LED_PIN_MASK;
 }
 
 inline fn usartInit(use_dma: bool) void {
@@ -89,7 +89,7 @@ pub fn init(callback: *const fn(u8) void, use_dma: bool) void {
     clocksInit();
     pm.pm.sleepcfg = .idle;
     system_timer.delayInit(system_timer.init_div1);
-    port.ports[LED_PORT].dirset = LED_PIN_MASK;
+    port.ports_sec[LED_PORT].dirset = LED_PIN_MASK;
     usartInit(use_dma);
 }
 
@@ -126,7 +126,7 @@ export fn SERCOM5_2_Handler() callconv(.c) void {
         USART_INSTANCE.usart.intflag = .{.err = true};
     }
     if (flags.rxc) {
-        usart_callback(@truncate(USART_INSTANCE.usart.data));
+        usart_callback(USART_INSTANCE.usart.data);
     }
 }
 

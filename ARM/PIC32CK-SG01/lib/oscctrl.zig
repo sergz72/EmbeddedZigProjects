@@ -242,16 +242,15 @@ pub const Oscctrl = extern struct {
 pub fn setXosc32kForDfll48() void {
     oscctrl.dfllmul = OscctrlDfllmul{
         .mul = 1465,
-        .fstep = 1,
-        .cstep = 1,
+        .step = 1,
     };
-    while (oscctrl.dfllsync.dfllmul) {
+    while (oscctrl.syncbusy.dfllmul) {
         asm volatile ("nop");
     }
-    oscctrl.dfllctrlb = OscctrlDfllctrlb{.mode = true};
+    oscctrl.dfllctrlb = OscctrlDfllctrlb{.loopen = true};
     while (true) {
         const status = oscctrl.status;
-        if (status.dfllrdy and status.dflllckc and status.dflllckf) {
+        if (status.dfllrdy and status.dflllock) {
             break;
         }
     }

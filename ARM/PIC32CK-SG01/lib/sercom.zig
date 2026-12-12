@@ -214,10 +214,11 @@ pub const SercomI2cHost = extern struct {
             return false;
         }
 
-        port.ports[parameters.port].outset = (@as(u32, 1)<<parameters.scl_pin)|(@as(u32, 1)<<parameters.sda_pin);
-        port.ports[parameters.port].pincfg[parameters.scl_pin] = port.PortPincfg{.pmuxen = true, .pullen = true};
-        port.ports[parameters.port].pincfg[parameters.sda_pin] = port.PortPincfg{.pmuxen = true, .pullen = true};
-        port.ports[parameters.port].pmux[parameters.sda_pin/2] = port.PortPmux{.pmuxe = parameters.pmux, .pmuxo = parameters.pmux};
+        port.ports_sec[parameters.port].outset = (@as(u32, 1)<<parameters.scl_pin)|(@as(u32, 1)<<parameters.sda_pin);
+        port.ports_sec[parameters.port].pincfg[parameters.scl_pin] = port.PortPincfg{.pmuxen = true, .pullen = true};
+        port.ports_sec[parameters.port].pincfg[parameters.sda_pin] = port.PortPincfg{.pmuxen = true, .pullen = true};
+        port.ports_sec[parameters.port].setPmux(parameters.scl_pin, parameters.pmux);
+        port.ports_sec[parameters.port].setPmux(parameters.sda_pin, parameters.pmux);
 
         const a = SercomI2cHostCtrlA{.mode = .i2c_host, .sdahold = ._75ns, .sclsm = parameters.sclsm};
         self.ctrla = a;
@@ -470,7 +471,7 @@ pub const SpiHostInitParameters = struct {
     sck_pin: u5,
     ss_pin: ?u5,
     port: usize,
-    pmux: port.PortFunction,
+    pmux: u4,
     cpol: bool,
     cpha: bool
 };
@@ -508,15 +509,15 @@ pub const SercomSpi = extern struct {
         if (baud == 0 or baud > 256) {
             return false;
         }
-        port.ports[params.port].outset = @as(u32, 1)<<params.rx_pin;
-        port.ports[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
-        port.ports[params.port].pincfg[params.sck_pin] = port.PortPincfg{.pmuxen = true};
-        port.ports[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
-        port.ports[params.port].setPmux(params.tx_pin, params.pmux);
-        port.ports[params.port].setPmux(params.rx_pin, params.pmux);
-        port.ports[params.port].setPmux(params.sck_pin, params.pmux);
+        port.ports_sec[params.port].outset = @as(u32, 1)<<params.rx_pin;
+        port.ports_sec[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
+        port.ports_sec[params.port].pincfg[params.sck_pin] = port.PortPincfg{.pmuxen = true};
+        port.ports_sec[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
+        port.ports_sec[params.port].setPmux(params.tx_pin, params.pmux);
+        port.ports_sec[params.port].setPmux(params.rx_pin, params.pmux);
+        port.ports_sec[params.port].setPmux(params.sck_pin, params.pmux);
         if (params.ss_pin) |ss_pin| {
-            port.ports[params.port].setPmux(ss_pin, params.pmux);
+            port.ports_sec[params.port].setPmux(ss_pin, params.pmux);
             self.ctrlb = SercomSpiCtrlB{.rxen = true, .mssen = true};
         } else {
             self.ctrlb = SercomSpiCtrlB{.rxen = true};
@@ -678,11 +679,18 @@ pub const SercomUsartData32b = enum(u2) {
     data_read_write_32bit = 3,
 };
 
+pub const SercomUsartHdrdly = enum(u2) {
+    _1bit = 0,
+    _4bits = 1,
+    _8bits = 2,
+    _14bits = 3,
+};
+
 pub const SercomUsartCtrlC = bitpack struct(u32) {
     gtime: u3 = 0,
     reserved0: u5 = 0,
     brklen: SercomUsartBrklen = ._13bit,
-    hdrdly: u2 = 0,
+    hdrdly: SercomUsartHdrdly = ._1bit,
     reserved1: u4 = 0,
     inack: bool = false,
     dsnack: bool = false,
@@ -736,7 +744,7 @@ pub const UsartInitParameters = struct {
     tx_pin: u5,
     rx_pin: u5,
     port: usize,
-    pmux: port.PortFunction
+    pmux: u4
 };
 
 pub const SercomUsart = extern struct {
@@ -758,7 +766,8 @@ pub const SercomUsart = extern struct {
     reserved: u8,
     length: SercomLength,
     reserved5: [4]u8,
-    data: u32,
+    data: u8,
+    reserved55: [3]u8,
     reserved6: u32,
     dbgctrl: u8,
     reserved8: [3]u8,
@@ -767,10 +776,11 @@ pub const SercomUsart = extern struct {
 
     pub fn init(self: *volatile SercomUsart, params: UsartInitParameters) void {
         @setRuntimeSafety(false);
-        port.ports[params.port].outset = @as(u32, 1)<<params.rx_pin;
-        port.ports[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
-        port.ports[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
-        port.ports[params.port].pmux[params.tx_pin/2] = port.PortPmux{.pmuxe = params.pmux, .pmuxo = params.pmux};
+        port.ports_sec[params.port].outset = @as(u32, 1)<<params.rx_pin;
+        port.ports_sec[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
+        port.ports_sec[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
+        port.ports_sec[params.port].setPmux(params.tx_pin, params.pmux);
+        port.ports_sec[params.port].setPmux(params.rx_pin, params.pmux);
 
         self.baud = @truncate(65536 - (params.baud << 20) / params.clock_frequency);
         self.ctrlb = SercomUsartCtrlB{.rxen = true, .txen = true, .sfde = true};

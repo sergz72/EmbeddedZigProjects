@@ -106,6 +106,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const usart_writer = b.addModule("usart_writer", .{
+        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/curiosity_nano.zig"),
         .target = target,
@@ -124,7 +130,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "dma", .module = dma },
             .{ .name = "dma_sender", .module = dma_sender },
             .{ .name = "osc32kctrl", .module = osc32kctrl },
-            .{ .name = "oscctrl", .module = oscctrl }
+            .{ .name = "oscctrl", .module = oscctrl },
+            .{ .name = "usart_writer", .module = usart_writer }
         },
     });
 
