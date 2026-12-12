@@ -291,17 +291,6 @@ pub const Dma = extern struct {
     reserved: [11]u32,
     channels: [12]DmaChannel,
 
-    pub fn init(self: *volatile Dma) void {
-        self.ctrla = DmaCtrla{};
-        while (self.ctrla.enable) {
-            asm volatile ("nop");
-        }
-        self.ctrla = DmaCtrla{.enable = true};
-        while (self.ctrla.enable) {
-            asm volatile ("nop");
-        }
-    }
-
     pub fn initMemoryToPeripheral8(self: *volatile Dma, channel: u4, peripheral_address: u32, src: DmaTrig) void {
         _ = self;
         _ = channel;

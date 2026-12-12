@@ -111,6 +111,16 @@ pub const FcwCwp = bitpack struct(u32) {
     reserved7: u5 = 0,
 };
 
+pub const FcwError = error {
+    Timeout,
+    ProgramError,
+    LockError,
+    NvmeError,
+    AddressError,
+    EccDoubleError,
+    SeesOverflow
+};
+
 pub const Fcw = extern struct {
     ctrla: FcwCtrla,
     ctrlb: FcwCtrlb,
@@ -130,6 +140,15 @@ pub const Fcw = extern struct {
     uowp: FcwUowp,
     cwp: FcwCwp,
 };
+
+pub fn blockErase(address: usize) FcwError!void {
+    _ = address;
+}
+
+pub fn writePage(address: usize, data: []const u8) FcwError!void {
+    _ = address;
+    _ = data;
+}
 
 pub const fcw: *volatile Fcw = @ptrFromInt(FCW_BASE);
 

@@ -348,7 +348,7 @@ pub const Rtc = extern struct {
 };
 
 pub fn init(mode: RtcMode) void {
-    osc32kctrl.osc32kctrl.rtcctrl = osc32kctrl.Osc32kRtcctrl{.rtcsel = .xosc1k};
+    osc32kctrl.osc32kctrl.clkselctrl.rtcsel = .xosc1k;
     rtc.ctrla = RtcCtrla{
         .mode = mode,
         .prescaler = .div1024,

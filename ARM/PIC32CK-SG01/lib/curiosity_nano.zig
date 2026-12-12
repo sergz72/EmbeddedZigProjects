@@ -96,7 +96,7 @@ pub fn init(callback: *const fn(u8) void, use_dma: bool) void {
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
     try dma_sender_instance.init(buffer_size, allocator);
     dma.dma0.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.usart.data), .sercom5_tx);
-    nvic.enableInterrupt(interrupts.Interrupt.DMAC_0.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.DMA0_PRI0.toU8());
 }
 
 pub fn usartWrite(c: u8) void {
@@ -130,7 +130,7 @@ export fn SERCOM5_2_Handler() callconv(.c) void {
     }
 }
 
-export fn DMAC_0_Handler() callconv(.c) void {
+export fn DMA0_PRI0_Handler() callconv(.c) void {
     dma.dma0.clearInterruptFlags(0);
     dma_sender_instance.dmaDone();
 }
