@@ -22,12 +22,109 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const gclk = b.addModule("gclk", .{
+        .root_source_file = b.path("../lib/gclk.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const mclk = b.addModule("mclk", .{
+        .root_source_file = b.path("../lib/mclk.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const pm = b.addModule("pm", .{
+        .root_source_file = b.path("../lib/pm.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const sercom = b.addModule("sercom", .{
+        .root_source_file = b.path("../lib/sercom.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "port", .module = port }
+        },
+    });
+
+    const tcc = b.addModule("tcc", .{
+        .root_source_file = b.path("../lib/tcc.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const cmcc = b.addModule("cmcc", .{
+        .root_source_file = b.path("../lib/cmcc.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const osc32kctrl = b.addModule("osc32kctrl", .{
+        .root_source_file = b.path("../lib/osc32kctrl.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const oscctrl = b.addModule("oscctrl", .{
+        .root_source_file = b.path("../lib/oscctrl.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const nvic = b.addModule("nvic", .{
+        .root_source_file = b.path("../../lib/nvic.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const interrupts = b.addModule("interrupts", .{
+        .root_source_file = b.path("../lib/interrupts.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const system_timer = b.addModule("system_timer", .{
         .root_source_file = b.path("../../lib/system_timer.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "cpu", .module = cpu }
+        },
+    });
+
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const board = b.addModule("board", .{
+        .root_source_file = b.path("../lib/curiosity_nano.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "nvic", .module = nvic },
+            .{ .name = "gclk", .module = gclk },
+            .{ .name = "pm", .module = pm },
+            .{ .name = "sercom", .module = sercom },
+            .{ .name = "port", .module = port },
+            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "mclk", .module = mclk },
+            .{ .name = "cmcc", .module = cmcc },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "osc32kctrl", .module = osc32kctrl },
+            .{ .name = "oscctrl", .module = oscctrl }
         },
     });
 
@@ -38,8 +135,13 @@ pub fn build(b: *std.Build) !void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "port", .module = port },
-                .{ .name = "system_timer", .module = system_timer }
+                .{ .name = "gclk", .module = gclk },
+                .{ .name = "tcc", .module = tcc },
+                .{ .name = "cpu", .module = cpu },
+                .{ .name = "nvic", .module = nvic },
+                .{ .name = "interrupts", .module = interrupts },
+                .{ .name = "board", .module = board },
+                .{ .name = "mclk", .module = mclk }
             },
         }),
     });

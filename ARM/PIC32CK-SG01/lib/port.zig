@@ -45,25 +45,9 @@ pub const PortEvCtrl = bitpack struct(u32) {
     ev3: PortEvent
 };
 
-pub const PortFunction = enum(u4) {
-    A = 0,
-    B = 1,
-    C = 2,
-    D = 3,
-    E = 4,
-    G = 6,
-    H = 7,
-    I = 8,
-    J = 9,
-    K = 10,
-    L = 11,
-    M = 12,
-    P = 13
-};
-
 pub const PortPmux = bitpack struct(u8) {
-    pmuxe: PortFunction = .A,
-    pmuxo: PortFunction = .A
+    pmuxe: u4 = 0,
+    pmuxo: u4 = 0
 };
 
 pub const PortPinCfg = bitpack struct(u8) {
@@ -97,7 +81,7 @@ pub const Port = extern struct {
     nschk: u32,
     reserved1: [3]u32,
 
-    pub fn setPmux(self: *volatile Port, pin: u5, pmux: PortFunction) void {
+    pub fn setPmux(self: *volatile Port, pin: u5, pmux: u4) void {
         if (pin & 1 != 0) {
             self.pmux[pin/2].pmuxo = pmux;
         } else {

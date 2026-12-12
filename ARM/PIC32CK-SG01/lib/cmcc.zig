@@ -100,6 +100,28 @@ pub const Cmcc = extern struct {
     msr: u32,
 };
 
+pub fn cacheEnable() void {
+    cmcc.ctrl.cen = true;
+    while (!cmcc.sr.csts) {
+        asm volatile ("nop");
+    }
+    asm volatile ("dsb");
+    asm volatile ("isb");
+}
+
+pub fn cacheDisable() void {
+    cmcc.ctrl.cen = false;
+    while (cmcc.sr.csts) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn cacheInvalidate() void {
+    cacheDisable();
+    cmcc.maint0.invall = true;
+    cacheEnable();
+}
+
 pub const cmcc: *volatile Cmcc = @ptrFromInt(CMCC_BASE);
 
 test "sizeof test" {
