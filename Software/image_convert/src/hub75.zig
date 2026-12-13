@@ -1,4 +1,5 @@
 const std = @import("std");
+const hub75_pins = @import("hub75_pins");
 
 const TWO_LINE_COUNT = 32; 
 const EXTRA_CLOCKS = 2;
@@ -15,20 +16,6 @@ const Rgb565 = bitpack struct(u16) {
     r: u5
 };
 
-const Pins = bitpack struct(u16) {
-    r0: bool = false,
-    g0: bool = false,
-    b0: bool = false,
-    r1: bool = false,
-    g1: bool = false,
-    b1: bool = false,
-    row_number: u5 = 0,
-    clk: bool = false,
-    latch: bool = false,
-    oe: bool = true,
-    reserved: u2 = 0
-};
-
 pub fn convert(bytes: []const u8, data: []u16, config: *const Config) bool {
     const color_bits: u5 = switch (config.colors) {
         16 => 4,
@@ -42,7 +29,7 @@ pub fn convert(bytes: []const u8, data: []u16, config: *const Config) bool {
     const color_shift_g = 5 - color_bits;
     const colors = std.mem.bytesAsSlice(Rgb565, bytes);
     const oe_counter_init = @as(usize, config.width) * @as(usize, config.brightness) / 100;
-    var pins = Pins{.row_number = 0x1F};
+    var pins = hub75_pins.Pins{.row_number = 0x1F};
     var color_min: usize = 1;
     var data_idx: usize = 0;
     for (0..config.colors) |_| {

@@ -9,10 +9,19 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
 
+    const hub75_pins = b.addModule("hub75_pins", .{
+        .root_source_file = b.path("src/hub75_pins.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const hub75 = b.addModule("hub75", .{
         .root_source_file = b.path("src/hub75.zig"),
         .target = target,
-        .optimize = optimize
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "hub75_pins", .module = hub75_pins },
+        },
     });
 
     const exe = b.addExecutable(.{
