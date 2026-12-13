@@ -24,33 +24,43 @@ const dma = @import("dma");
 
 const TIMER_INSTANCE = tcc.tcc7;
 
-const I2C_INSTANCE = sercom.sercom3;
-const I2C_PORT = 0;
+const I2C_INSTANCE = sercom.sercom4;
+const I2C_PORT = 1;
+const I2C_PMUX = 2;
 //--------------------------
-const I2C_SCL_PIN = 23;
+//PAD1
+const I2C_SCL_PIN = 5;
 const I2C_SCL_PIN_MASK = 1 << I2C_SCL_PIN;
-const I2C_SDA_PIN = 22;
+//PAD0
+const I2C_SDA_PIN = 4;
 const I2C_SDA_PIN_MASK = 1 << I2C_SDA_PIN;
 //------------------------------
 const I2C_SCLSM = false;
 const I2C_SPEED = 100000;
 
-const SPI_INSTANCE = sercom.sercom4;
-const SPI_PORT = 1;
+const SPI_INSTANCE = sercom.sercom3;
+const SPI_PORT = 2;
 //--------------------------
-const SPI_RX_PIN = 11;
+//PAD3
+const SPI_RX_PIN = 5;
 const SPI_RX_PIN_MASK = 1 << SPI_RX_PIN;
 const SPI_DIPO = 3;
+const SPI_RX_PMUX = 2;
 //--------------------------
-const SPI_TX_PIN = 8;
+//PAD0
+const SPI_TX_PIN = 7;
 const SPI_TX_PIN_MASK = 1 << SPI_TX_PIN;
 const SPI_DOPO = 0;
+const SPI_TX_PMUX = 3;
 //--------------------------
-const SPI_CLK_PIN = 9;
+//PAD1
+const SPI_CLK_PIN = 6;
 const SPI_CLK_PIN_MASK = 1 << SPI_CLK_PIN;
+const SPI_CLK_PMUX = 3;
 //--------------------------
-const SPI_CS_PORT = 1;
-const SPI_CS_PIN = 10;
+//PD00
+const SPI_CS_PORT = 3;
+const SPI_CS_PIN = 0;
 const SPI_CS_PIN_MASK = 1 << SPI_CS_PIN;
 
 pub var timer_interrupt: bool = undefined;
@@ -64,25 +74,25 @@ export fn TCC7_OTHER_Handler() callconv(.c) void {
     timer_interrupt = true;
 }
 
-export fn SERCOM3_0_Handler() callconv(.c) void {
+export fn SERCOM4_0_Handler() callconv(.c) void {
     i2c_instance.mbHandler();
 }
 
-export fn SERCOM3_1_Handler() callconv(.c) void {
+export fn SERCOM4_1_Handler() callconv(.c) void {
     i2c_instance.sbHandler();
 }
 
-export fn SERCOM3_56_Handler() callconv(.c) void {
+export fn SERCOM4_56_Handler() callconv(.c) void {
     i2c_instance.errorHandler();
 }
 
 inline fn clocksInit() void {
     //SPI
-    mclk.mclk.clkmsk_apb3.sercom4 = true;
-    gclk.channelEnable(.sercom4_core, 0);
-    //I2C
     mclk.mclk.clkmsk_apb2.sercom3 = true;
     gclk.channelEnable(.sercom3_core, 0);
+    //I2C
+    mclk.mclk.clkmsk_apb3.sercom4 = true;
+    gclk.channelEnable(.sercom4_core, 0);
     //Timer
     mclk.mclk.clkmsk_apb3.tcc7 = true;
     gclk.channelEnable(.tcc7, 0);
@@ -105,14 +115,14 @@ inline fn i2cInit() void {
         .clock_frequency = cpu.cpu.current_frequency,
         .scl_pin = I2C_SCL_PIN,
         .sda_pin = I2C_SDA_PIN,
-        .pmux = 2,
+        .pmux = I2C_PMUX,
         .port = I2C_PORT,
         .sclsm = I2C_SCLSM
     };
     _ = I2C_INSTANCE.i2cm.init(parameters);
-    nvic.enableInterrupt(interrupts.Interrupt.SERCOM3_0.toU8());
-    nvic.enableInterrupt(interrupts.Interrupt.SERCOM3_1.toU8());
-    nvic.enableInterrupt(interrupts.Interrupt.SERCOM3_56.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.SERCOM4_0.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.SERCOM4_1.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.SERCOM4_56.toU8());
 }
 
 inline fn spiInit() void {
@@ -122,10 +132,13 @@ inline fn spiInit() void {
         .dipo = SPI_DIPO,
         .dopo = SPI_DOPO,
         .tx_pin = SPI_TX_PIN,
+        .tx_pmux = SPI_TX_PMUX,
         .rx_pin = SPI_RX_PIN,
+        .rx_pmux = SPI_RX_PMUX,
         .sck_pin = SPI_CLK_PIN,
+        .sck_pmux = SPI_CLK_PMUX,
         .ss_pin = null,
-        .pmux = 3,
+        .ss_pmux = 0,
         .port = SPI_PORT,
         .cpol = false,
         .cpha = false
@@ -149,8 +162,8 @@ export fn SystemInit() callconv(.c) void {
     board.init(&usartCallback, false);
     clocksInit();
     timerInit();
-    //i2cInit();
-    //spiInit();
+    i2cInit();
+    spiInit();
     trng.init();
     rtc.init(.count32);
     dsuInit();

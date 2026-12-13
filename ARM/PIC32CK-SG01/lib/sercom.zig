@@ -467,11 +467,14 @@ pub const SpiHostInitParameters = struct {
     dipo: u2,
     dopo: u2,
     tx_pin: u5,
+    tx_pmux: u4,
     rx_pin: u5,
+    rx_pmux: u4,
     sck_pin: u5,
+    sck_pmux: u4,
     ss_pin: ?u5,
+    ss_pmux: u4,
     port: usize,
-    pmux: u4,
     cpol: bool,
     cpha: bool
 };
@@ -513,11 +516,11 @@ pub const SercomSpi = extern struct {
         port.ports_sec[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
         port.ports_sec[params.port].pincfg[params.sck_pin] = port.PortPincfg{.pmuxen = true};
         port.ports_sec[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
-        port.ports_sec[params.port].setPmux(params.tx_pin, params.pmux);
-        port.ports_sec[params.port].setPmux(params.rx_pin, params.pmux);
-        port.ports_sec[params.port].setPmux(params.sck_pin, params.pmux);
+        port.ports_sec[params.port].setPmux(params.tx_pin, params.tx_pmux);
+        port.ports_sec[params.port].setPmux(params.rx_pin, params.rx_pmux);
+        port.ports_sec[params.port].setPmux(params.sck_pin, params.sck_pmux);
         if (params.ss_pin) |ss_pin| {
-            port.ports_sec[params.port].setPmux(ss_pin, params.pmux);
+            port.ports_sec[params.port].setPmux(ss_pin, params.ss_pmux);
             self.ctrlb = SercomSpiCtrlB{.rxen = true, .mssen = true};
         } else {
             self.ctrlb = SercomSpiCtrlB{.rxen = true};
