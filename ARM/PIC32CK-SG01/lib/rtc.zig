@@ -1,5 +1,6 @@
 const generic_rtc = @import("generic_rtc");
 const osc32kctrl = @import("osc32kctrl");
+const pac = @import("pac");
 
 const RTC_BASE = 0x44018000;
 
@@ -348,6 +349,7 @@ pub const Rtc = extern struct {
 };
 
 pub fn init(mode: RtcMode) void {
+    pac.pac.wrctrl = pac.PacWrctrl{.key = .clr, .perid = .rtc};
     osc32kctrl.osc32kctrl.clkselctrl.rtcsel = .xosc1k;
     rtc.ctrla = RtcCtrla{
         .mode = mode,

@@ -39,7 +39,7 @@ const rng: trng_commands.Rng = .{
 const crc_generators: crc_commands.Generators = .{
     .crc8 = null,
     .crc16 = null,
-    .crc32 = &crc32dsu
+    .crc32 = &crc32dmac
 };
 
 fn crc32dsu(data: []const align(4) u8) u32 {
@@ -51,7 +51,9 @@ fn crc32dsu(data: []const align(4) u8) u32 {
 }
 
 fn crc32dmac(data: []const align(4) u8) u32 {
-    return dma.crc32(.chn0, 1, data);
+    return dma.dma0.channels[0].crc32(data) catch {
+        return 0;
+    };
 }
 
 fn trngGen(data: []u32) bool {

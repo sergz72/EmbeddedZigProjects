@@ -106,24 +106,25 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const pac = b.addModule("pac", .{
+        .root_source_file = b.path("../lib/pac.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const rtc = b.addModule("rtc", .{
         .root_source_file = b.path("../lib/rtc.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "generic_rtc", .module = generic_rtc },
-            .{ .name = "osc32kctrl", .module = osc32kctrl }
+            .{ .name = "osc32kctrl", .module = osc32kctrl },
+            .{ .name = "pac", .module = pac }
         },
     });
 
     const dsu = b.addModule("dsu", .{
         .root_source_file = b.path("../lib/dsu.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const pac = b.addModule("pac", .{
-        .root_source_file = b.path("../lib/pac.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -263,6 +264,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "i2c", .module = i2c },
             .{ .name = "port", .module = port },
             .{ .name = "pac", .module = pac },
+            .{ .name = "dma", .module = dma },
         },
     });
 

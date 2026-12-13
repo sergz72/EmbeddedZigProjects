@@ -20,6 +20,7 @@ const i2c = @import("i2c");
 const port = @import("port");
 const pac = @import("pac");
 const cmcc = @import("cmcc");
+const dma = @import("dma");
 
 const TIMER_INSTANCE = tcc.tcc7;
 
@@ -87,6 +88,7 @@ inline fn clocksInit() void {
     gclk.channelEnable(.tcc7, 0);
     mclk.mclk.clkmsk_apb3.trng = true;
     mclk.mclk.clkmsk_apb1.rtc = true;
+    mclk.mclk.clkmsk_ahb.dma0 = true;
 }
 
 inline fn timerInit() void {
@@ -143,6 +145,7 @@ fn usartCallback(data: u8) void {
 
 export fn SystemInit() callconv(.c) void {
     scb.scb.cpacr = scb.ScbCpacr{.cp10 = .full_access, .cp11 = .full_access};
+    dma.dma0.enable();
     board.init(&usartCallback, false);
     clocksInit();
     timerInit();

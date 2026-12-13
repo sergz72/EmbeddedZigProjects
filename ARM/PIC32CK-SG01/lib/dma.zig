@@ -16,16 +16,16 @@ pub const DmaChAs = enum(u3) {
     byte_addr_incr = 0,
     half_word_addr_incr = 1,
     auto_addr_incr = 2,
-    fixed_byte_addr_incr = 3,
-    fixed_half_word_addr_incr = 4,
-    fixed_word_addr_incr = 5,
+    fixed_byte_addr = 3,
+    fixed_half_word_addr = 4,
+    fixed_word_addr = 5,
 };
 
 pub const DmaChBytord = enum(u2) {
-    bytord_none = 0,
-    bytord_word_swizzle = 1,
-    bytord_half_word_swizzle = 2,
-    bytord_byte_swizzle = 3,
+    none = 0,
+    word_swizzle = 1,
+    half_word_swizzle = 2,
+    byte_swizzle = 3,
 };
 
 pub const DmaTrig = enum(u8) {
@@ -108,7 +108,7 @@ pub const DmaChCtrlb = bitpack struct(u32) {
     pri: u2 = 0,
     reserved2: u3 = 0,
     wboen: bool = false,
-    bytord: DmaChBytord = .bytord_none,
+    bytord: DmaChBytord = .none,
     trig: DmaTrig = .disable,
     pignen: bool = false,
     patlen: bool = false,
@@ -184,18 +184,18 @@ pub const DmaChPdat = bitpack struct(u32) {
 };
 
 pub const DmaChCrcmd = enum(u3) {
-    crc_16 = 0,
-    crc_16_ccitt = 1,
-    _16_bit_crcpolya = 2,
-    _16_bit_crcpolyb = 3,
-    crc_32 = 4,
-    _32_bit_crcpolya = 5,
-    _32_bit_crcpolyb = 6,
+    crc16 = 0,
+    crc16_ccitt = 1,
+    crc16_crcpolya = 2,
+    crc16_crcpolyb = 3,
+    crc32 = 4,
+    crc32_crcpolya = 5,
+    crc32_crcpolyb = 6,
     ip_hdr_checksum = 7,
 };
 
 pub const DmaChCtrlcrc = bitpack struct(u32) {
-    crcmd: DmaChCrcmd = .crc_16,
+    crcmd: DmaChCrcmd = .crc16,
     crcapp: bool = false,
     reserved0: u1 = 0,
     crcxor: bool = false,
@@ -235,6 +235,25 @@ pub const DmaChStat = bitpack struct(u32) {
     reserved0: u29,
 };
 
+pub const DmaChannelInit = struct {
+    crcen: bool = false,
+    trig: DmaTrig,
+    bytord: DmaChBytord = .none,
+    pri: u2 = 0,
+    ras: DmaChAs,
+    was: DmaChAs,
+    length: u16,
+    csz: u10 = 1,
+    srcaddr: usize,
+    dstaddr: usize,
+};
+
+pub const DmaError = error {
+    TransferAborted,
+    ReadError,
+    WriteError,
+};
+
 pub const DmaChannel = extern struct {
     ctrla: DmaChCtrla,
     ctrlb: DmaChCtrlb,
@@ -255,7 +274,107 @@ pub const DmaChannel = extern struct {
     statbc: DmaChStatbc,
     statcc: DmaChStatcc,
     stat: DmaChStat,
-    reserved: u32
+    reserved: u32,
+
+    pub fn setup(self: *volatile DmaChannel, init_data: *const DmaChannelInit) void {
+        self.ctrlb = DmaChCtrlb{
+            .crcen = init_data.crcen,
+            .casten = true,
+            .trig = init_data.trig,
+            .bytord = init_data.bytord,
+            .pri = init_data.pri,
+            .ras = init_data.ras,
+            .was = init_data.was,
+        };
+        self.ssa = init_data.srcaddr;
+        self.dsa = init_data.dstaddr;
+        self.xsiz = DmaChXsiz{
+            .blksz = init_data.length,
+            .csz = init_data.csz,
+        };
+        self.clearInterruptFlags();
+        self.intenset = DmaChInten{
+            .ta = true,
+            .bc = true,
+        };
+    }
+
+    pub fn enable(self: *volatile DmaChannel) void {
+        self.ctrla.enable = true;
+    }
+
+    pub fn swStart(self: *volatile DmaChannel) void {
+        self.ctrla.swfrc = true;
+    }
+
+    pub fn waitTransferComplete(self: *volatile DmaChannel) DmaError!void {
+        while (true) {
+            const intf = self.intf;
+            if (intf.ta) return DmaError.TransferAborted;
+            if (intf.rde) return DmaError.ReadError;
+            if (intf.wre) return DmaError.WriteError;
+            if (intf.bc) break;
+        }
+    }
+
+    fn crcInit(self: *volatile DmaChannel, cmd: DmaChCrcmd) void {
+        self.ctrlcrc = DmaChCtrlcrc{
+            .crcmd = cmd
+        };
+        self.crcdat = 0xFFFFFFFF;
+    }
+
+    pub fn clearInterruptFlags(self: *volatile DmaChannel) void {
+        self.intf = DmaChIntf{
+            .bc = true,
+            .bh = true,
+            .cc = true,
+            .ll = true,
+            .rde = true,
+            .sd = true,
+            .ta = true,
+            .wre = true,
+        };
+    }
+
+    pub fn crc32(self: *volatile DmaChannel, data: []const u8) DmaError!u32 {
+        self.crcInit(.crc32);
+        var dummy: u8 = undefined;
+        const init_data = DmaChannelInit{
+            .crcen = true,
+            .trig = .disable,
+            .ras = .byte_addr_incr,
+            .was = .fixed_byte_addr,
+            .srcaddr = @intFromPtr(data.ptr),
+            .dstaddr = @intFromPtr(&dummy),
+            .length = @truncate(data.len),
+            .csz = 1,
+        };
+        self.setup(&init_data);
+        self.enable();
+        self.swStart();
+        try self.waitTransferComplete();
+        return self.crcdat;
+    }
+
+    pub fn initMemoryToPeripheral8(self: *volatile DmaChannel, peripheral_address: u32, trig: DmaTrig) void {
+        const init_data = DmaChannelInit{
+            .crcen = false,
+            .trig = trig,
+            .ras = .byte_addr_incr,
+            .was = .fixed_byte_addr,
+            .src_addr = 0,
+            .dstaddr = peripheral_address,
+            .length = 0
+        };
+        self.setup(&init_data);
+    }
+
+    pub fn startTransferMemoryToPeripheral8(self: *volatile DmaChannel, data: []const u8) void {
+        self.dsa = @intFromPtr(data.ptr);
+        self.xsiz.blksz = @truncate(data.len);
+        self.enable();
+    }
 };
 
 pub const DmaCtrla = bitpack struct(u32) {
@@ -291,22 +410,8 @@ pub const Dma = extern struct {
     reserved: [11]u32,
     channels: [12]DmaChannel,
 
-    pub fn initMemoryToPeripheral8(self: *volatile Dma, channel: u4, peripheral_address: u32, src: DmaTrig) void {
-        _ = self;
-        _ = channel;
-        _ = peripheral_address;
-        _ = src;
-    }
-
-    pub fn clearInterruptFlags(self: *volatile Dma, channel: u4) void {
-        _ = self;
-        _ = channel;
-    }
-
-    pub fn startTransferMemoryToPeripheral8(self: *volatile Dma, channel: u4, data: []const u8) void {
-        _ = self;
-        _ = channel;
-        _ = data;
+    pub fn enable(self: *volatile Dma) void {
+        self.ctrla = DmaCtrla{.enable = true};
     }
 };
 

@@ -94,8 +94,10 @@ pub fn init(callback: *const fn(u8) void, use_dma: bool) void {
 }
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    mclk.mclk.clkmsk_ahb.dma0 = true;
+    dma.dma0.enable();
     try dma_sender_instance.init(buffer_size, allocator);
-    dma.dma0.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.usart.data), .sercom5_tx);
+    dma.dma0.channels[0].initMemoryToPeripheral8(@intFromPtr(&USART_INSTANCE.usart.data), .sercom5_tx);
     nvic.enableInterrupt(interrupts.Interrupt.DMA0_PRI0.toU8());
 }
 
@@ -117,7 +119,7 @@ pub fn usartFlushDma() void {
 }
 
 fn usartDmaStart(data: []const u8) void {
-    dma.dma0.startTransferMemoryToPeripheral8(0, data);
+    dma.dma0.channels[0].startTransferMemoryToPeripheral8(data);
 }
 
 export fn SERCOM5_2_Handler() callconv(.c) void {
@@ -131,6 +133,6 @@ export fn SERCOM5_2_Handler() callconv(.c) void {
 }
 
 export fn DMA0_PRI0_Handler() callconv(.c) void {
-    dma.dma0.clearInterruptFlags(0);
+    dma.dma0.channels[0].clearInterruptFlags();
     dma_sender_instance.dmaDone();
 }
