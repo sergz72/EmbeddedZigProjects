@@ -406,8 +406,8 @@ pub const SpiHostInitParameters = struct {
     dipo: u2,
     dopo: u2,
     tx_pin: u5,
-    rx_pin: u5,
-    sck_pin: u5,
+    rx_pin: ?u5,
+    sck_pin: ?u5,
     ss_pin: ?u5,
     port: usize,
     pmux: port.PortFunction,
@@ -446,13 +446,17 @@ pub const SercomSpi = extern struct {
         if (baud == 0 or baud > 256) {
             return false;
         }
-        port.ports[params.port].outset = @as(u32, 1)<<params.rx_pin;
         port.ports[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
-        port.ports[params.port].pincfg[params.sck_pin] = port.PortPincfg{.pmuxen = true};
-        port.ports[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
         port.ports[params.port].setPmux(params.tx_pin, params.pmux);
-        port.ports[params.port].setPmux(params.rx_pin, params.pmux);
-        port.ports[params.port].setPmux(params.sck_pin, params.pmux);
+        if (params.sck_pin) |sck_pin| {
+            port.ports[params.port].pincfg[sck_pin] = port.PortPincfg{.pmuxen = true};
+            port.ports[params.port].setPmux(sck_pin, params.pmux);
+        }
+        if (params.rx_pin) |rx_pin| {
+            port.ports[params.port].outset = @as(u32, 1)<<rx_pin;
+            port.ports[params.port].pincfg[rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
+            port.ports[params.port].setPmux(rx_pin, params.pmux);
+        }
         if (params.ss_pin) |ss_pin| {
             port.ports[params.port].setPmux(ss_pin, params.pmux);
             self.ctrlb = SercomSpiCtrlB{.rxen = true, .mssen = true};

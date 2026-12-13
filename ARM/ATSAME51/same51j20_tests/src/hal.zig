@@ -20,6 +20,7 @@ const i2c = @import("i2c");
 const port = @import("port");
 const pac = @import("pac");
 const dmac = @import("dmac");
+const ws2812 = @import("ws2812");
 
 const TIMER_INSTANCE = tc.tc5_16;
 
@@ -52,11 +53,18 @@ const SPI_CS_PORT = 1;
 const SPI_CS_PIN = 10;
 const SPI_CS_PIN_MASK = 1 << SPI_CS_PIN;
 
+const WS2812_INSTANCE = sercom.sercom1;
+const WS2812_PORT = 1;
+const WS2812_TX_PIN = 23;
+const WS2812_TX_PIN_MASK = 1 << WS2812_TX_PIN;
+const WS2812_DOPO = 2;
+
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
-pub var scd_device: scd4x.SCD4x = .{.i2c_read = scdRead, .i2c_write = scdWrite};
-pub var veml_device: veml.VEML7700 = .{.i2c_read = vemlRead, .i2c_write = vemlWrite};
-var i2c_instance: i2c.I2cMaster = .{.instance = I2C_INSTANCE, .sclsm = I2C_SCLSM};
+pub var scd_device = scd4x.SCD4x{.i2c_read = scdRead, .i2c_write = scdWrite};
+pub var veml_device = veml.VEML7700{.i2c_read = vemlRead, .i2c_write = vemlWrite};
+var i2c_instance = i2c.I2cMaster{.instance = I2C_INSTANCE, .sclsm = I2C_SCLSM};
+pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1};
 
 export fn TC5_Handler() callconv(.c) void {
     TIMER_INSTANCE.intflag = .{ .mc0 = true };
@@ -82,6 +90,9 @@ inline fn clocksInit() void {
     //I2C
     mclk.mclk.apbbmask.sercom3 = true;
     gclk.channelEnable(.sercom3_core, 0);
+    //WS2812
+    mclk.mclk.apbamask.sercom1 = true;
+    gclk.channelEnable(.sercom1_core, 0);
     //Timer
     mclk.mclk.apbcmask.tc5 = true;
     gclk.channelEnable(.tc4_tc5, 0);
@@ -132,6 +143,24 @@ inline fn spiInit() void {
     port.ports[SPI_CS_PORT].dirset = SPI_CS_PIN_MASK;
 }
 
+inline fn ws2812Init() void {
+    const parameters: sercom.SpiHostInitParameters = .{
+        .baud = 2500000,
+        .clock_frequency = cpu.cpu.current_frequency,
+        .dipo = 0,
+        .dopo = WS2812_DOPO,
+        .tx_pin = WS2812_TX_PIN,
+        .rx_pin = null,
+        .sck_pin = null,
+        .ss_pin = null,
+        .pmux = .C,
+        .port = WS2812_PORT,
+        .cpol = false,
+        .cpha = false
+    };
+    _ = WS2812_INSTANCE.spi.initHost(parameters);
+}
+
 inline fn dsuInit() void {
     pac.pac.wrctrl = pac.PacWrctrl{.key = .clr, .perid = .dsu};
 }
@@ -151,6 +180,7 @@ export fn SystemInit() callconv(.c) void {
     timerInit();
     i2cInit();
     spiInit();
+    ws2812Init();
     trng.init();
     rtc.init(.count32);
     dsuInit();
@@ -240,4 +270,14 @@ pub fn spiSendReceive(channel: usize, wdata: []const u8, rdata: []u8) bool {
     SPI_INSTANCE.spi.sendReceivePoll8(wdata, rdata);
     spiCsSet();
     return true;
+}
+
+fn ws2812SpiSend(data: []const u8) bool {
+    WS2812_INSTANCE.spi.sendPoll8(data);
+    return true;
+}
+
+pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
+    _ = channel;
+    return ws2812_instance.send(colors);
 }

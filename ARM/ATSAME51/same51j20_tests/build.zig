@@ -203,6 +203,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const ws2812 = b.addModule("ws2812", .{
+        .root_source_file = b.path("../../../common_lib/ws2812_spi.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/curiosity_nano.zig"),
         .target = target,
@@ -271,6 +277,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "port", .module = port },
             .{ .name = "pac", .module = pac },
             .{ .name = "dmac", .module = dmac },
+            .{ .name = "ws2812", .module = ws2812 },
         },
     });
 
@@ -376,6 +383,17 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const ws2812_commands = b.addModule("ws2812_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/ws2812_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "ws2812", .module = ws2812 },
+            .{ .name = "hal", .module = hal }
+        }
+    });
+
     const exe = b.addExecutable(.{
         .name = "atsame51j20_tests.elf",
         .root_module = b.createModule(.{
@@ -402,6 +420,7 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "dsu", .module = dsu },
                 .{ .name = "dmac", .module = dmac },
                 .{ .name = "aes", .module = aes },
+                .{ .name = "ws2812_commands", .module = ws2812_commands },
             },
         }),
     });

@@ -18,6 +18,7 @@ const trng = @import("trng");
 const dsu = @import("dsu");
 const dmac = @import("dmac");
 const aes = @import("aes");
+const ws2812_commands = @import("ws2812_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -91,8 +92,10 @@ fn aesDecrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
 
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
-
+    
     board.usartDmaInit(10*1024, a) catch { while (true){} };
+
+    hal.ws2812_instance.init(a) catch { while (true){} };
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     system_commands.registerCommands(hal.sh) catch { while (true){} };
@@ -105,6 +108,7 @@ export fn main() callconv(.c) noreturn {
     veml7700_commands.registerCommands(hal.sh, &hal.veml_device) catch { while (true){} };
     scd4x_commands.registerCommands(hal.sh, &hal.scd_device) catch { while (true){} };
     rtc_commands.registerCommands(hal.sh) catch { while (true){} };
+    ws2812_commands.registerCommands(hal.sh) catch { while (true){} };
 
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
 
