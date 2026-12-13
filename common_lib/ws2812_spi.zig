@@ -17,10 +17,12 @@ pub const Ws2812Spi = struct {
     spi_send: *const fn([]u8) bool,
     led_count: usize,
     buffer: []u8 = undefined,
+    reset_bytes: usize = 0,
     buffer_idx: usize = 0,
 
     pub fn init(self: *Ws2812Spi, allocator: std.mem.Allocator) error{OutOfMemory}!void {
-        self.buffer = try allocator.alloc(u8, self.led_count * BYTES_PER_LED);
+        self.buffer = try allocator.alloc(u8, self.led_count * BYTES_PER_LED + 2 * self.reset_bytes);
+        @memset(self.buffer, 0);
     }
 
     fn prepareBuffer(self: *Ws2812Spi, color: u8) void
@@ -31,7 +33,7 @@ pub const Ws2812Spi = struct {
             data.i <<= 3;
             if (c & 0x80 != 0) {
                 data.i |= 6;
-            }else {
+            } else {
                 data.i |= 4;
             }
             c <<= 1;
@@ -48,7 +50,7 @@ pub const Ws2812Spi = struct {
         if (data.len != self.led_count) {
             return false;
         }
-        self.buffer_idx = 0;
+        self.buffer_idx = self.reset_bytes;
         for (data) |color| {
             self.prepareBuffer(color.g);
             self.prepareBuffer(color.r);

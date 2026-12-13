@@ -58,13 +58,14 @@ const WS2812_PORT = 1;
 const WS2812_TX_PIN = 23;
 const WS2812_TX_PIN_MASK = 1 << WS2812_TX_PIN;
 const WS2812_DOPO = 2;
+const WS2812_DMA_CHANNEL = 1;
 
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
 pub var scd_device = scd4x.SCD4x{.i2c_read = scdRead, .i2c_write = scdWrite};
 pub var veml_device = veml.VEML7700{.i2c_read = vemlRead, .i2c_write = vemlWrite};
 var i2c_instance = i2c.I2cMaster{.instance = I2C_INSTANCE, .sclsm = I2C_SCLSM};
-pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1};
+pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .reset_bytes = 20};
 
 export fn TC5_Handler() callconv(.c) void {
     TIMER_INSTANCE.intflag = .{ .mc0 = true };
@@ -145,7 +146,7 @@ inline fn spiInit() void {
 
 inline fn ws2812Init() void {
     const parameters: sercom.SpiHostInitParameters = .{
-        .baud = 2500000,
+        .baud = 2400000,
         .clock_frequency = cpu.cpu.current_frequency,
         .dipo = 0,
         .dopo = WS2812_DOPO,
@@ -159,6 +160,8 @@ inline fn ws2812Init() void {
         .cpha = false
     };
     _ = WS2812_INSTANCE.spi.initHost(parameters);
+    dmac.initMemoryToPeripheral8(WS2812_DMA_CHANNEL, @intFromPtr(&WS2812_INSTANCE.spi.data), .sercom1_tx);
+    nvic.enableInterrupt(interrupts.Interrupt.DMAC_1.toU8());
 }
 
 inline fn dsuInit() void {
@@ -177,6 +180,7 @@ export fn SystemInit() callconv(.c) void {
     scb.scb.cpacr = scb.ScbCpacr{.cp10 = .full_access, .cp11 = .full_access};
     board.init(115200, &usartCallback, true);
     clocksInit();
+    dmaInit();
     timerInit();
     i2cInit();
     spiInit();
@@ -184,7 +188,6 @@ export fn SystemInit() callconv(.c) void {
     trng.init();
     rtc.init(.count32);
     dsuInit();
-    dmaInit();
     wdt.init(10000);
 }
 
@@ -273,11 +276,15 @@ pub fn spiSendReceive(channel: usize, wdata: []const u8, rdata: []u8) bool {
 }
 
 fn ws2812SpiSend(data: []const u8) bool {
-    WS2812_INSTANCE.spi.sendPoll8(data);
+    dmac.startTransferMemoryToPeripheral8(WS2812_DMA_CHANNEL, data);
     return true;
 }
 
 pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
     _ = channel;
     return ws2812_instance.send(colors);
+}
+
+export fn DMAC_1_Handler() callconv(.c) void {
+    dmac.clearInterruptFlags(WS2812_DMA_CHANNEL);
 }
