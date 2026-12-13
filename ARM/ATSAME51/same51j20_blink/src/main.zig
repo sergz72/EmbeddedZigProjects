@@ -18,17 +18,22 @@ export fn TC5_Handler() callconv(.c) void {
 inline fn clocksInit() void {
     //Timer
     mclk.mclk.apbcmask.tc5 = true;
-    gclk.gclk.channelEnable(.tc4_tc5, 0);
+    gclk.channelEnable(.tc4_tc5, 0);
 }
 
 inline fn timerInit() void {
     timer_interrupt = false;
     TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 1024), .div1024);
-    nvic.nvic.enableInterrupt(interrupts.Interrupt.TC5.toU8());
+    nvic.enableInterrupt(interrupts.Interrupt.TC5.toU8());
+}
+
+fn usartCallback(data: u8) void {
+    board.USART_INSTANCE.usart.data = data;
 }
 
 export fn SystemInit() callconv(.c) void {
-    board.init();
+    //500000 is the maximum data rate for Microchip PKOB nano debugger
+    board.init(500000, &usartCallback, false);
     clocksInit();
     timerInit();
 }

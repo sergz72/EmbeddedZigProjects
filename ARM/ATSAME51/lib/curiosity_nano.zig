@@ -13,6 +13,7 @@ const osc32kctrl = @import("osc32kctrl");
 const oscctrl = @import("oscctrl");
 const dma_sender = @import("dma_sender");
 const dmac = @import("dmac");
+const cmcc = @import("cmcc");
 
 pub const panic = std.debug.no_panic;
 
@@ -37,6 +38,7 @@ var usart_callback: *const fn(u8) void = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usartDmaStart,
     .delayms = system_timer.delayms,
+    .get_transfer_length = &dma_sender.getTransferLength
 };
 
 pub inline fn ledOn() void {
@@ -51,9 +53,9 @@ pub inline fn ledToggle() void {
     port.ports[LED_PORT].outtgl = LED_PIN_MASK;
 }
 
-inline fn usartInit(use_dma: bool) void {
+inline fn usartInit(baud: usize, use_dma: bool) void {
     const uinit = sercom.UsartInitParameters{
-        .baud = 115200,
+        .baud = baud,
         .clock_frequency = cpu.cpu.current_frequency,
         .rxpo = 1,
         .txpo = 0,
@@ -81,13 +83,14 @@ inline fn clocksInit() void {
     gclk.channelEnable(.sercom5_core, 0);
 }
 
-pub fn init(callback: *const fn(u8) void, use_dma: bool) void {
+pub fn init(baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
+    cmcc.cacheEnable();
     usart_callback = callback;
     clocksInit();
     pm.pm.sleepcfg = .idle;
-    system_timer.delay_init(system_timer.init_div1);
+    system_timer.delayInit(system_timer.init_div1);
     port.ports[LED_PORT].dirset = LED_PIN_MASK;
-    usartInit(use_dma);
+    usartInit(baud, use_dma);
 }
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
@@ -113,9 +116,8 @@ pub fn usartFlushDma() void {
     dma_sender_instance.start();
 }
 
-fn usartDmaStart(data: []const u8) usize {
+fn usartDmaStart(data: []const u8) void {
     dmac.startTransferMemoryToPeripheral8(0, data);
-    return data.len;
 }
 
 export fn SERCOM5_2_Handler() callconv(.c) void {

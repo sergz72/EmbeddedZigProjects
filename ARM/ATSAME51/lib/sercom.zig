@@ -702,7 +702,8 @@ pub const SercomUsart = extern struct {
         port.ports[params.port].outset = @as(u32, 1)<<params.rx_pin;
         port.ports[params.port].pincfg[params.tx_pin] = port.PortPincfg{.pmuxen = true};
         port.ports[params.port].pincfg[params.rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
-        port.ports[params.port].pmux[params.tx_pin/2] = port.PortPmux{.pmuxe = params.pmux, .pmuxo = params.pmux};
+        port.ports[params.port].setPmux(params.tx_pin, params.pmux);
+        port.ports[params.port].setPmux(params.rx_pin, params.pmux);
 
         self.baud = @truncate(65536 - (params.baud << 20) / params.clock_frequency);
         self.ctrlb = SercomUsartCtrlB{.rxen = true, .txen = true, .sfde = true};

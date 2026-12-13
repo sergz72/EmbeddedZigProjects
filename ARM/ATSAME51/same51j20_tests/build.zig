@@ -222,6 +222,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "oscctrl", .module = oscctrl },
             .{ .name = "dmac", .module = dmac },
             .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "cmcc", .module = cmcc },
         },
     });
 
@@ -270,7 +271,6 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "port", .module = port },
             .{ .name = "pac", .module = pac },
             .{ .name = "dmac", .module = dmac },
-            .{ .name = "cmcc", .module = cmcc },
         },
     });
 

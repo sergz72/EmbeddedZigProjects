@@ -20,7 +20,6 @@ const i2c = @import("i2c");
 const port = @import("port");
 const pac = @import("pac");
 const dmac = @import("dmac");
-const cmcc = @import("cmcc");
 
 const TIMER_INSTANCE = tc.tc5_16;
 
@@ -146,9 +145,8 @@ fn usartCallback(data: u8) void {
 }
 
 export fn SystemInit() callconv(.c) void {
-    cmcc.cacheEnable();
     scb.scb.cpacr = scb.ScbCpacr{.cp10 = .full_access, .cp11 = .full_access};
-    board.init(&usartCallback, true);
+    board.init(115200, &usartCallback, true);
     clocksInit();
     timerInit();
     i2cInit();
