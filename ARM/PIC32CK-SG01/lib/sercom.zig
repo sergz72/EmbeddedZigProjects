@@ -86,7 +86,7 @@ pub const SercomFifoRxhold = enum(u2) {
 pub const SercomFifoTxhold = enum(u2) {
     default = 0,
     half = 1,
-    full = 2,
+    empty = 2,
 };
 
 pub const SercomI2cHostCtrlC = bitpack struct(u32) {

@@ -159,7 +159,7 @@ fn usartCallback(data: u8) void {
 export fn SystemInit() callconv(.c) void {
     scb.scb.cpacr = scb.ScbCpacr{.cp10 = .full_access, .cp11 = .full_access};
     dma.dma0.enable();
-    board.init(&usartCallback, false);
+    board.init(&usartCallback, true);
     clocksInit();
     timerInit();
     i2cInit();

@@ -237,6 +237,7 @@ pub const DmaChStat = bitpack struct(u32) {
 
 pub const DmaChannelInit = struct {
     crcen: bool = false,
+    casten: bool = false,
     trig: DmaTrig,
     bytord: DmaChBytord = .none,
     pri: u2 = 0,
@@ -279,7 +280,7 @@ pub const DmaChannel = extern struct {
     pub fn setup(self: *volatile DmaChannel, init_data: *const DmaChannelInit) void {
         self.ctrlb = DmaChCtrlb{
             .crcen = init_data.crcen,
-            .casten = true,
+            .casten = init_data.casten,
             .trig = init_data.trig,
             .bytord = init_data.bytord,
             .pri = init_data.pri,
@@ -342,13 +343,13 @@ pub const DmaChannel = extern struct {
         var dummy: u8 = undefined;
         const init_data = DmaChannelInit{
             .crcen = true,
+            .casten = true,
             .trig = .disable,
             .ras = .byte_addr_incr,
             .was = .fixed_byte_addr,
             .srcaddr = @intFromPtr(data.ptr),
             .dstaddr = @intFromPtr(&dummy),
             .length = @truncate(data.len),
-            .csz = 1,
         };
         self.setup(&init_data);
         self.enable();
@@ -359,11 +360,10 @@ pub const DmaChannel = extern struct {
 
     pub fn initMemoryToPeripheral8(self: *volatile DmaChannel, peripheral_address: u32, trig: DmaTrig) void {
         const init_data = DmaChannelInit{
-            .crcen = false,
             .trig = trig,
             .ras = .byte_addr_incr,
             .was = .fixed_byte_addr,
-            .src_addr = 0,
+            .srcaddr = 0,
             .dstaddr = peripheral_address,
             .length = 0
         };
@@ -371,8 +371,8 @@ pub const DmaChannel = extern struct {
     }
 
     pub fn startTransferMemoryToPeripheral8(self: *volatile DmaChannel, data: []const u8) void {
-        self.dsa = @intFromPtr(data.ptr);
-        self.xsiz.blksz = @truncate(data.len);
+        self.ssa = @intFromPtr(data.ptr);
+        self.xsiz = DmaChXsiz{ .blksz = @truncate(data.len), .csz = 1 };
         self.enable();
     }
 };
