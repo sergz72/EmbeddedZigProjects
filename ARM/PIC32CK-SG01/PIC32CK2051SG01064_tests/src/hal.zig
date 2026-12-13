@@ -154,6 +154,7 @@ export fn SystemInit() callconv(.c) void {
     trng.init();
     rtc.init(.count32);
     dsuInit();
+    fcw.pacUnlock();
     wdt.init(10000);
 }
 
@@ -162,11 +163,11 @@ pub inline fn timerStart() void {
 }
 
 pub fn flashWrite(address: usize, data: []const u8) fcw.FcwError!void {
-    try fcw.writePage(address, data);
+    try fcw.write(address, data);
 }
 
 pub fn flashSectorErase(address: usize) fcw.FcwError!void {
-    try fcw.blockErase(address);
+    try fcw.pageErase(address);
 }
 
 pub fn reboot() void {

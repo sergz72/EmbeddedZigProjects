@@ -1,9 +1,15 @@
+const std = @import("std");
+const pac = @import("pac");
+
 const FCW_BASE = 0x44004000;
+
+const PAGE_SIZE: usize  = 4096;
+const ROW_SIZE: usize = 1024;
 
 pub const FcwNvmop = enum(u4) {
     nop = 0,
-    program_dword = 1,
-    program_qword = 2,
+    program_64bit = 1,
+    program_256bit = 2,
     program_row = 3,
     page_erase = 4,
     lower_pfm_erase = 5,
@@ -113,12 +119,16 @@ pub const FcwCwp = bitpack struct(u32) {
 
 pub const FcwError = error {
     Timeout,
-    ProgramError,
-    LockError,
-    NvmeError,
-    AddressError,
-    EccDoubleError,
-    SeesOverflow
+    KeyError,
+    ConfigError,
+    FifoError,
+    BusError,
+    WriteProtectError,
+    OperationError,
+    SecurityError,
+    ResetError,
+    WriteError,
+    AddressError
 };
 
 pub const Fcw = extern struct {
@@ -141,18 +151,120 @@ pub const Fcw = extern struct {
     cwp: FcwCwp,
 };
 
-pub fn blockErase(address: usize) FcwError!void {
-    _ = address;
+pub fn pacUnlock() void {
+    pac.pac.wrctrl = pac.PacWrctrl{.key = .clr, .perid = .fcw};
 }
 
-pub fn writePage(address: usize, data: []const u8) FcwError!void {
-    _ = address;
-    _ = data;
+fn lock() void {
+    fcw.key = FcwKey{};
+}
+
+fn unlockWrite() void {
+    fcw.key = FcwKey{.keycode = 0x91c32c, .keyvalue = 1};
+}
+
+fn unlockSwap() void {
+    fcw.key = FcwKey{.keycode = 0x91c32c, .keyvalue = 2};
+}
+
+fn unlockCfg() void {
+    fcw.key = FcwKey{.keycode = 0x91c32c, .keyvalue = 4};
+}
+
+fn waitForReady() void {
+    while (fcw.status.busy) {
+        asm volatile ("nop");
+    }
+}
+
+fn clearInterruptFlags() void {
+    fcw.intflag = FcwInt{
+        .buserr = true,
+        .cfgerr = true,
+        .done = true,
+        .fifoerr = true,
+        .keyerr = true,
+        .operr = true,
+        .rsterr = true,
+        .secerr = true,
+        .wperr = true,
+        .wrerr = true
+    };
+}
+
+fn command(address: usize, op: FcwNvmop) FcwError!void {
+    waitForReady();
+    unlockWrite();
+    defer lock();
+    clearInterruptFlags();
+    fcw.addr = address;
+    fcw.ctrla = FcwCtrla{.nvmop = op};
+    waitForReady();
+    const flags = fcw.intflag;
+    if (flags.wrerr) return FcwError.WriteError;
+    if (flags.rsterr) return FcwError.ResetError;
+    if (flags.secerr) return FcwError.SecurityError;
+    if (flags.operr) return FcwError.OperationError;
+    if (flags.wperr) return FcwError.WriteProtectError;
+    if (flags.buserr) return FcwError.BusError;
+    if (flags.fifoerr) return FcwError.FifoError;
+    if (flags.cfgerr) return FcwError.ConfigError;
+    if (flags.keyerr) return FcwError.KeyError;
+}
+
+pub fn pageErase(address: usize) FcwError!void {
+    if (address & (PAGE_SIZE-1) != 0) {
+        return FcwError.AddressError;
+    }
+    try command(address, .page_erase);
+}
+
+pub fn write(address: usize, data: []const u8) FcwError!void {
+    if (address & 0x1F != 0) {
+        return FcwError.AddressError;
+    }
+
+    if (data.len == 0) {
+        return;
+    }
+
+    var l = data.len;
+    var idx: usize = 0;
+    var a = address;
+    while (l >= 32) {
+        for (0..8) |i| {
+            const d: u32 = std.mem.readInt(u32, data[idx..][0..4], .little);
+            fcw.data[i] = d;
+            idx += 4;
+        }
+        try command(a, .program_256bit);
+        l -= 32;
+        a += 32;
+    }
+    while (l >= 8) {
+        const d1: u32 = std.mem.readInt(u32, data[idx..][0..4], .little);
+        fcw.data[0] = d1;
+        idx += 4;
+        const d2: u32 = std.mem.readInt(u32, data[idx..][0..4], .little);
+        fcw.data[1] = d2;
+        idx += 4;
+        try command(a, .program_64bit);
+        l -= 8;
+        a += 8;
+    }
+    if (l != 0) {
+        var v: [8]u8 = .{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+        @memcpy(v[0..l], data[idx..]);
+        const d1 = std.mem.readInt(u32, v[0..4], .little);
+        fcw.data[0] = d1;
+        const d2 = std.mem.readInt(u32, v[4..8], .little);
+        fcw.data[1] = d2;
+        try command(a, .program_64bit);
+    }
 }
 
 pub const fcw: *volatile Fcw = @ptrFromInt(FCW_BASE);
 
 test "sizeof test" {
-    const std = @import("std");
     try std.testing.expectEqual(0x7C, @sizeOf(Fcw));
 }

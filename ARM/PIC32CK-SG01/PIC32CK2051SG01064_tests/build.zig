@@ -64,10 +64,19 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const pac = b.addModule("pac", .{
+        .root_source_file = b.path("../lib/pac.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const fcw = b.addModule("fcw", .{
         .root_source_file = b.path("../lib/fcw.zig"),
         .target = target,
-        .optimize = optimize
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "pac", .module = pac },
+        },
     });
 
     const wdt = b.addModule("wdt", .{
@@ -102,12 +111,6 @@ pub fn build(b: *std.Build) !void {
 
     const generic_rtc = b.addModule("generic_rtc", .{
         .root_source_file = b.path("../../../common_lib/rtc/generic_rtc.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const pac = b.addModule("pac", .{
-        .root_source_file = b.path("../lib/pac.zig"),
         .target = target,
         .optimize = optimize
     });
