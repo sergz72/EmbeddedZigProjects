@@ -72,7 +72,7 @@ export fn main() callconv(.c) noreturn {
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     system_commands.registerCommands(hal.sh) catch { while (true){} };
-    flash_commands.registerCommands(hal.sh) catch { while (true){} };
+    flash_commands.registerCommands(hal.sh, &trngGen) catch { while (true){} };
     trng_commands.registerCommands(hal.sh, &rng) catch { while (true){} };
     crc_commands.registerCommands(hal.sh, &crc_generators) catch { while (true){} };
     i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
