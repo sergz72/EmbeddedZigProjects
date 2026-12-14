@@ -20,6 +20,7 @@ const WS2812_TX_PIN = 23;
 const WS2812_TX_PIN_MASK = 1 << WS2812_TX_PIN;
 const WS2812_DOPO = 2;
 const WS2812_DMA_CHANNEL = 1;
+const WS2812_BRIGHTNESS = 20;
 
 const HUB75_REFRESH_FREQUENCY = 50;
 const HUB75_DMA_CHANNEL = 2;
@@ -55,6 +56,7 @@ const HUB75_OE_PIN_MASK = 1 << HUB75_OE_PIN;
 
 pub var timer_interrupt: bool = undefined;
 var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
+var dma_descriptors: [8]dmac.DmacDescriptor = undefined;
 
 export fn TC5_Handler() callconv(.c) void {
     PERIODIC_TIMER_INSTANCE.intflag = .{ .mc0 = true };
@@ -107,7 +109,13 @@ inline fn dmaInit() void {
 }
 
 fn hub75Init() void {
-    //todo
+    setHub75Oe();
+    port.ports[HUB75_PORT].dirset = 
+        HUB75_R0_PIN_MASK | HUB75_G0_PIN_MASK | HUB75_B0_PIN_MASK |
+        HUB75_R1_PIN_MASK | HUB75_G1_PIN_MASK | HUB75_B1_PIN_MASK |
+        HUB75_A_PIN_MASK | HUB75_B_PIN_MASK | HUB75_C_PIN_MASK |
+        HUB75_D_PIN_MASK | HUB75_E_PIN_MASK | HUB75_CLK_PIN_MASK |
+        HUB75_LATCH_PIN_MASK | HUB75_OE_PIN_MASK;
 }
 
 fn usartCallback(data: u8) void {
@@ -152,15 +160,18 @@ pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
 }
 
 pub inline fn ledErrorOn() void {
-    //todo
+    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = WS2812_BRIGHTNESS, .g = 0, .b = 0 } };
+    _ = ws2812Set(0, &colors);
 }
 
 pub inline fn ledProcessingOn() void {
-    //todo
+    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = 0, .g = WS2812_BRIGHTNESS, .b = 0 } };
+    _ = ws2812Set(0, &colors);
 }
 
 pub inline fn ledProcessingOff() void {
-    //todo
+    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = 0, .g = 0, .b = 0 } };
+    _ = ws2812Set(0, &colors);
 }
 
 pub inline fn ledTimerToggle() void {
@@ -168,14 +179,25 @@ pub inline fn ledTimerToggle() void {
 }
 
 pub fn startHub75Dma(dma_buffer: []u16) void {
-    //todo: start DMA transfer for HUB75 using dma_buffer
+    const dma_init: dmac.DmaChannelInitMemoryToPeripheralWithLli = .{
+        .channel = HUB75_DMA_CHANNEL,
+        .beatsize = .hword,
+        .length = dma_buffer.len,
+        .srcaddr = @intFromPtr(dma_buffer.ptr),
+        .dstaddr = @intFromPtr(&port.ports[HUB75_PORT].out),
+        .trigsrc = .tcc4_mc0,
+        .descriptors = &dma_descriptors,
+    };
+    dmac.initMemoryToPeripheralWithLli(&dma_init, true);
+    nvic.enableInterrupt(interrupts.Interrupt.DMAC_2.toU8());
     const timer_frequency = dma_buffer.len * HUB75_REFRESH_FREQUENCY;
     hub75TimerInit(timer_frequency);
+    dmac.channelEnable(HUB75_DMA_CHANNEL);
     startHub75Timer();
 }
 
 pub fn stopHub75Dma() void {
-    //todo: stop DMA transfer for HUB75
+    dmac.channelDisable(HUB75_DMA_CHANNEL);
     HUB75_TIMER_INSTANCE.ctrla.enable = false;
     setHub75Oe();
 }

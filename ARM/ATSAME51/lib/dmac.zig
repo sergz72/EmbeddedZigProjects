@@ -367,6 +367,16 @@ pub const DmaChannelInit = struct {
     trigact: DmacTrigact,
 };
 
+pub const DmaChannelInitMemoryToPeripheralWithLli = struct {
+    channel: u5,
+    beatsize: DmacBeatsize,
+    length: usize,
+    srcaddr: usize,
+    dstaddr: usize,
+    trigsrc: DmacTrigsrc,
+    descriptors: []DmacDescriptor,
+};
+
 pub const Dmac = extern struct {
     ctrl: DmacCtrl,
     crcctrl: DmacCrcctrl,
@@ -404,12 +414,16 @@ pub fn init() void {
     dmac.ctrl = DmacCtrl{.dmaenable = true, .lvlen0 = true};
 }
 
-pub fn buildAddress(address: usize, inc: bool, length: usize, beat_size: DmacBeatsize) usize {
-    const beatsize: usize = switch (beat_size) {
+inline fn beatSizeConvert(beat_size: DmacBeatsize) usize {
+    return switch (beat_size) {
         .byte => 1,
         .hword => 2,
         .word => 4,
     };
+}
+
+pub fn buildAddress(address: usize, inc: bool, length: usize, beat_size: DmacBeatsize) usize {
+    const beatsize = beatSizeConvert(beat_size);
     return if (inc) address + length * beatsize else address;
 }
 
@@ -505,6 +519,17 @@ pub fn clearInterruptFlags(channel: u5) void {
     dmac.ch[channel].intflag = DmacChInt{.terr = true, .tcmpl = true, .susp = true};
 }
 
+pub fn channelEnable(channel: u5) void {
+    dmac.ch[channel].ctrla.enable = true;
+}
+
+pub fn channelDisable(channel: u5) void {
+    dmac.ch[channel].ctrla.enable = false;
+    while (dmac.ch[channel].ctrla.enable) {
+        asm volatile ("nop");
+    }
+}
+
 pub fn startTransferMemoryToPeripheral8(channel: u5, data: []const u8) void {
     var d = &descriptors[channel];
     d.btcnt = @truncate(data.len);
@@ -517,6 +542,38 @@ pub fn startTransferMemoryToPeripheral8(channel: u5, data: []const u8) void {
         .blockact = .noact,
     };
     dmac.ch[channel].ctrla.enable = true;
+}
+
+pub fn initMemoryToPeripheralWithLli(init_data: *const DmaChannelInitMemoryToPeripheralWithLli, loop: bool) void {
+    const l0 = if (init_data.length > 65535) 65535 else init_data.length;
+    var chinit = DmaChannelInit{
+        .trigsrc = init_data.trigsrc,
+        .beatsize = init_data.beatsize,
+        .srcinc = true,
+        .dstinc = false,
+        .length = @truncate(l0),
+        .srcaddr = init_data.srcaddr,
+        .dstaddr = init_data.dstaddr,
+        .trigact = .burst,
+    };
+    channelSetup(init_data.channel, &chinit);
+    var len = init_data.length - l0;
+    const beatsize = beatSizeConvert(init_data.beatsize);
+    var srcaddr = init_data.srcaddr + l0 * beatsize;
+    if (len == 0) return;
+    descriptors[init_data.channel].descaddr = @intFromPtr(&init_data.descriptors[0]);
+    for (0..init_data.descriptors.len) |lli_idx| {
+        const llip = &init_data.descriptors[lli_idx];
+        const l = if (len > 0xFFFF) 0xFFFF else len;
+        len -= l;
+        const next = if (len == 0) (if (loop) @intFromPtr(&descriptors[init_data.channel]) else 0) else @intFromPtr(&init_data.descriptors[lli_idx + 1]);
+        chinit.length = @truncate(l);
+        chinit.srcaddr = srcaddr;
+        descriptorSetup(llip, &chinit, next);
+        if (len == 0) break;
+        srcaddr += l * beatsize;
+    }
+    dmac.ch[init_data.channel].intenset = DmacChInt{.tcmpl = true, .terr = true};
 }
 
 var descriptors: [32]DmacDescriptor align(16) = undefined;
