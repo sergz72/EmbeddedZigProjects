@@ -452,16 +452,18 @@ pub const SercomSpi = extern struct {
             port.ports[params.port].pincfg[sck_pin] = port.PortPincfg{.pmuxen = true};
             port.ports[params.port].setPmux(sck_pin, params.pmux);
         }
+        var rxen = false;
         if (params.rx_pin) |rx_pin| {
+            rxen = true;
             port.ports[params.port].outset = @as(u32, 1)<<rx_pin;
             port.ports[params.port].pincfg[rx_pin] = port.PortPincfg{.pmuxen = true, .inen = true, .pullen = true};
             port.ports[params.port].setPmux(rx_pin, params.pmux);
         }
         if (params.ss_pin) |ss_pin| {
             port.ports[params.port].setPmux(ss_pin, params.pmux);
-            self.ctrlb = SercomSpiCtrlB{.rxen = true, .mssen = true};
+            self.ctrlb = SercomSpiCtrlB{.rxen = rxen, .mssen = true};
         } else {
-            self.ctrlb = SercomSpiCtrlB{.rxen = true};
+            self.ctrlb = SercomSpiCtrlB{.rxen = rxen};
         }
         while (self.syncbusy.ctrlb) {
             asm volatile("nop");

@@ -413,11 +413,11 @@ pub fn buildAddress(address: usize, inc: bool, length: usize, beat_size: DmacBea
     return if (inc) address + length * beatsize else address;
 }
 
-pub fn channelSetup(channel: u5, init_data: *const DmaChannelInit) void {
+pub fn descriptorSetup(descriptor: *DmacDescriptor, init_data: *const DmaChannelInit, descaddr: u32) void {
     const len32 = @as(usize, init_data.length);
     const srcaddr = buildAddress(init_data.srcaddr, init_data.srcinc, len32, init_data.beatsize);
     const dstaddr = buildAddress(init_data.dstaddr, init_data.dstinc, len32, init_data.beatsize);
-    descriptors[channel] = DmacDescriptor{
+    descriptor.* = DmacDescriptor{
         .btctrl = DmacBtctrl{
             .beatsize = init_data.beatsize,
             .srcinc = init_data.srcinc,
@@ -428,11 +428,15 @@ pub fn channelSetup(channel: u5, init_data: *const DmaChannelInit) void {
         .btcnt = init_data.length,
         .srcaddr = srcaddr,
         .dstaddr = dstaddr,
-        .descaddr = 0
+        .descaddr = descaddr
     };
+}
+
+pub fn channelSetup(channel: u5, init_data: *const DmaChannelInit) void {
+    descriptorSetup(&descriptors[channel], init_data, 0);
     const ch = &dmac.ch[channel];
     ch.ctrla = DmacChctrla{.trigact = init_data.trigact, .trigsrc = init_data.trigsrc};
-    ch.intflag = DmacChInt{.tcmpl = true};
+    ch.intflag = DmacChInt{.tcmpl = true, .terr = true};
 }
 
 pub fn swStart(channel: u5) void {
