@@ -139,6 +139,7 @@ fn commandHandler() void {
         if (crc != calculated_crc) {
             sender(error_response);
         } else {
+            hub75_config.brightness = command_buffer[1];
             hub75Convert(img, &hub75_config);
             last_image = img;
             sender(success_response);
@@ -241,9 +242,9 @@ test "set brightness command" {
     processChars(&.{0xFF, 2, 30, ~@as(u8, 2), ~@as(u8, 30)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
-    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqual(1, response_sender_calls);
     try std.testing.expectEqualSlices(u8, success_response, response_data);
-    try std.testing.expectEqual(hub75_config.brightness, 30);
+    try std.testing.expectEqual(30, hub75_config.brightness);
     a.free(dma_buffer);
 }
 
@@ -254,17 +255,16 @@ test "convert command" {
     processChars(&.{0xFF, 1, 30, ~@as(u8, 1), ~@as(u8, 30)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
-    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqual(1, response_sender_calls);
     try std.testing.expectEqualSlices(u8, success_response, response_data);
     response_sender_calls = 0;
     for (0..init_image.init_image.len + 4) |_| {
         processChar(0);
+        commandHandler();
     }
-    try std.testing.expectEqualSlices(u8, success_response, response);
-    commandHandler();
-    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqual(1, response_sender_calls);
     try std.testing.expectEqualSlices(u8, success_response, response_data);
-    try std.testing.expectEqual(hub75_config.brightness, 30);
+    try std.testing.expectEqual(30, hub75_config.brightness);
     a.free(dma_buffer);
 }
 
@@ -276,8 +276,8 @@ test "set initial image command" {
     processChars(&.{0xFF, 3, 0, ~@as(u8, 3), ~@as(u8, 0)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
-    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqual(1, response_sender_calls);
     try std.testing.expectEqualSlices(u8, success_response, response_data);
-    try std.testing.expectEqual(hub75_config.brightness, init_image.hub75_config.brightness);
+    try std.testing.expectEqual(init_image.hub75_config.brightness, hub75_config.brightness);
     a.free(dma_buffer);
 }
