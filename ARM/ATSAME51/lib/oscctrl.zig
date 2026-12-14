@@ -62,6 +62,28 @@ pub const OscctrlDPLL = extern struct {
     dpllctrlb: OscctrlDpllctrlb,
     dpllsyncbusy: OscctrlDpllsyncbusy,
     dpllstatus: OscctrlDpllstatus,
+
+    fn setFrequency(self: * volatile OscctrlDPLL, refclk: OscctrlRefclk, refclk_frequency: usize, frequency: usize) void {
+        self.dpllratio = OscctrlDpllratio{
+            .ldr = @truncate(frequency / refclk_frequency),
+        };
+        self.dpllctrlb = OscctrlDpllctrlb{
+            .refclk = refclk,
+        };
+        while (self.dpllsyncbusy.dpllratio) {
+            asm volatile ("nop");
+        }
+        self.dpllctrla = OscctrlDpllctrla{
+            .enable = true,
+            .ondemand = false 
+        };
+        while (self.dpllsyncbusy.enable) {
+            asm volatile ("nop");
+        }
+        while (!self.dpllstatus.lock or !self.dpllstatus.clkrdy) {
+            asm volatile ("nop");
+        }
+    }
 };
 
 pub const OscctrlEvctrl = bitpack struct(u8) {
@@ -246,6 +268,10 @@ pub fn setXosc32kForDfll48() void {
             break;
         }
     }
+}
+
+pub inline fn setXosc32kForFdpll(pllno: u1, frequency: usize) void {
+    oscctrl.dpll[pllno].setFrequency(.xosc32, 32768, frequency);
 }
 
 pub const oscctrl: *volatile Oscctrl = @ptrFromInt(OSCCTRL_BASE);

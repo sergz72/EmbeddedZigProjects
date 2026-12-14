@@ -33,7 +33,7 @@ fn usartCallback(data: u8) void {
 
 export fn SystemInit() callconv(.c) void {
     //500000 is the maximum data rate for Microchip PKOB nano debugger
-    board.init(500000, &usartCallback, false);
+    board.init(48000000, 500000, &usartCallback, false);
     clocksInit();
     timerInit();
 }

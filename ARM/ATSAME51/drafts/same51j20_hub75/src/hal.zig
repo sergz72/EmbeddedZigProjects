@@ -55,7 +55,7 @@ const HUB75_OE_PIN = 13;
 const HUB75_OE_PIN_MASK = 1 << HUB75_OE_PIN;
 
 pub var timer_interrupt: bool = undefined;
-var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
+pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
 var dma_descriptors: [8]dmac.DmacDescriptor = undefined;
 
 export fn TC5_Handler() callconv(.c) void {
@@ -76,7 +76,7 @@ inline fn clocksInit() void {
 
 inline fn periodicTimerInit() void {
     timer_interrupt = false;
-    PERIODIC_TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 1024), .div1024);
+    PERIODIC_TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 2048), .div1024);
     nvic.enableInterrupt(interrupts.Interrupt.TC5.toU8());
 }
 
@@ -124,7 +124,7 @@ fn usartCallback(data: u8) void {
 }
 
 export fn SystemInit() callconv(.c) void {
-    board.init(115200, &usartCallback, true);
+    board.init(100_000_000, 115200, &usartCallback, true);
     clocksInit();
     dmaInit();
     periodicTimerInit();

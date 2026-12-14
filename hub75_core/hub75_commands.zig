@@ -15,7 +15,7 @@ fn hub75Convert(image: []const u8, config: *const hub75.Config) void {
     hal.ledProcessingOff();
 }
 
-pub fn mainLoop(a: std.mem.Allocator) noreturn {
+pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize) noreturn {
     dma_buffer = a.alloc(u16, hub75.getArraySize(&init_image.hub75_config)) catch {
         hal.ledErrorOn();
         while (true){}
@@ -25,12 +25,17 @@ pub fn mainLoop(a: std.mem.Allocator) noreturn {
 
     hal.startTimer();
 
+    var led_counter: usize = 0;
     while (true) {
         asm volatile ("wfi");
         hal.wdtReset();
         if (hal.timer_interrupt) {
             hal.timer_interrupt = false;
-            hal.ledTimerToggle();
+            led_counter += 1;
+            if (led_counter >= periodic_timer_frequency) {
+                led_counter = 0;
+                hal.ledTimerToggle();
+            }
         }
     }
 }

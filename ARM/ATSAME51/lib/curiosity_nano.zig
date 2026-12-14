@@ -74,19 +74,26 @@ inline fn usartInit(baud: usize, use_dma: bool) void {
     nvic.enableInterrupt(interrupts.Interrupt.SERCOM5_2.toU8());
 }
 
-inline fn clocksInit() void {
+inline fn clocksInit(frequency: usize) void {
     osc32kctrl.enableXosc32k();
-    gclk.setXosc32kForDfll48(1);
-    oscctrl.setXosc32kForDfll48();
+    if (frequency == 48000000) {
+        gclk.setXosc32kForDfll48(1);
+        oscctrl.setXosc32kForDfll48();
+    } else {
+        gclk.setXosc32kForFdpll0(1);
+        oscctrl.setXosc32kForFdpll(0, frequency);
+        gclk.setSystemClock(.dpll0);
+        cpu.cpu.current_frequency = frequency;
+    }
     //USART
     mclk.mclk.apbdmask.sercom5 = true;
     gclk.channelEnable(.sercom5_core, 0);
 }
 
-pub fn init(baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
+pub fn init(frequency: usize, baud: usize, callback: *const fn(u8) void, use_dma: bool) void {
     cmcc.cacheEnable();
     usart_callback = callback;
-    clocksInit();
+    clocksInit(frequency);
     pm.pm.sleepcfg = .idle;
     system_timer.delayInit(system_timer.init_div1);
     port.ports[LED_PORT].dirset = LED_PIN_MASK;

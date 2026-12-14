@@ -121,6 +121,21 @@ pub fn setXosc32kForDfll48(gen: u4) void {
     channelEnable(.dfll48, gen);
 }
 
+pub fn setXosc32kForFdpll0(gen: u4) void {
+    gclk.genctrl[gen] = Genctrl{
+        .src = Src.xosc32k,
+        .genen = true,
+    };
+    channelEnable(.fdpll0, gen);
+}
+
+pub fn setSystemClock(src: Src) void {
+    gclk.genctrl[0] = Genctrl{
+        .src = src,
+        .genen = true,
+    };
+}
+
 pub const gclk: *volatile Gclk = @ptrFromInt(GCLK_BASE);
 
 test "sizeof test" {

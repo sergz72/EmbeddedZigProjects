@@ -65,7 +65,7 @@ pub var sh: *shell.Shell = undefined;
 pub var scd_device = scd4x.SCD4x{.i2c_read = scdRead, .i2c_write = scdWrite};
 pub var veml_device = veml.VEML7700{.i2c_read = vemlRead, .i2c_write = vemlWrite};
 var i2c_instance = i2c.I2cMaster{.instance = I2C_INSTANCE, .sclsm = I2C_SCLSM};
-pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .reset_bytes = 20};
+pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
 
 export fn TC5_Handler() callconv(.c) void {
     TIMER_INSTANCE.intflag = .{ .mc0 = true };
@@ -104,7 +104,7 @@ inline fn clocksInit() void {
 
 inline fn timerInit() void {
     timer_interrupt = false;
-    TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 1024), .div1024);
+    TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 2048), .div1024);
     nvic.enableInterrupt(interrupts.Interrupt.TC5.toU8());
 }
 
@@ -178,7 +178,7 @@ fn usartCallback(data: u8) void {
 
 export fn SystemInit() callconv(.c) void {
     scb.scb.cpacr = scb.ScbCpacr{.cp10 = .full_access, .cp11 = .full_access};
-    board.init(115200, &usartCallback, true);
+    board.init(100_000_000, 115200, &usartCallback, true);
     clocksInit();
     dmaInit();
     timerInit();

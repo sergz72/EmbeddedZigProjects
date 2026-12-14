@@ -217,6 +217,7 @@ pub fn build(b: *std.Build) !void {
             .imports = &.{
                 .{ .name = "allocator", .module = allocator },
                 .{ .name = "hub75_commands", .module = hub75_commands },
+                .{ .name = "hal", .module = hal },
             },
         }),
     });

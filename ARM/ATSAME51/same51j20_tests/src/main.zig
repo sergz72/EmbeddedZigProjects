@@ -114,13 +114,18 @@ export fn main() callconv(.c) noreturn {
 
     hal.timerStart();
 
+    var led_counter: usize = 0;
+
     while (true) {
         asm volatile("wfi");
         hal.wdtReset();
         hal.sh.handler() catch { while (true){} };
         if (hal.timer_interrupt) {
             hal.timer_interrupt = false;
-            board.ledToggle();
+            led_counter +%= 1;
+            if (led_counter & 1 == 0) {
+                board.ledToggle();
+            }
         }
     }
 }
