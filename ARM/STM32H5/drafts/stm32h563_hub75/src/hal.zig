@@ -125,7 +125,19 @@ export fn SystemInit() callconv(.c) void {
     //}
 }
 
-pub fn ledToggle() void {
+pub inline fn ledErrorOn() void {
+    board.ledRedOn();
+}
+
+pub inline fn ledProcessingOn() void {
+    board.ledYellowOn();
+}
+
+pub inline fn ledProcessingOff() void {
+    board.ledYellowOff();
+}
+
+pub fn ledTimerToggle() void {
     led_status = !led_status;
     if (led_status) {
         board.ledGreenOn();

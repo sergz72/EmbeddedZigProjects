@@ -229,12 +229,6 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
-    const init_image = b.addModule("init_image", .{
-        .root_source_file = b.path("../../../hub75_core/init_image64x64.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const hub75_pins = b.addModule("hub75_pins", .{
         .root_source_file = b.path("src/hub75_pins.zig"),
         .target = target,
@@ -250,6 +244,26 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const init_image = b.addModule("init_image", .{
+        .root_source_file = b.path("../../../hub75_core/init_image64x64.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "hub75", .module = hub75 },
+        },
+    });
+
+    const hub75_commands = b.addModule("hub75_commands", .{
+        .root_source_file = b.path("../../../hub75_core/hub75_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "hub75", .module = hub75 },
+            .{ .name = "hal", .module = hal },
+            .{ .name = "init_image", .module = init_image },
+        },
+    });
+
     const exe = b.addExecutable(.{
         .name = "stm32h563_hub75.elf",
         .root_module = b.createModule(.{
@@ -257,13 +271,10 @@ pub fn build(b: *std.Build) !void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "board", .module = board },
                 .{ .name = "hal", .module = hal },
                 .{ .name = "allocator", .module = allocator },
                 .{ .name = "usb_cdc_impl", .module = usb_cdc_impl },
-                .{ .name = "rcc", .module = rcc },
-                .{ .name = "init_image", .module = init_image },
-                .{ .name = "hub75", .module = hub75 },
+                .{ .name = "hub75_commands", .module = hub75_commands },
             },
         }),
     });

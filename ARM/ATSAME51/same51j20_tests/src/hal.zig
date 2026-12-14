@@ -146,7 +146,7 @@ inline fn spiInit() void {
 
 inline fn ws2812Init() void {
     const parameters: sercom.SpiHostInitParameters = .{
-        .baud = 2400000,
+        .baud = 2500000,
         .clock_frequency = cpu.cpu.current_frequency,
         .dipo = 0,
         .dopo = WS2812_DOPO,
