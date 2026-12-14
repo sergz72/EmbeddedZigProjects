@@ -114,7 +114,10 @@ pub fn processChar(c: u8) void {
 fn runCommand() void {
     switch (command) {
         .none => {},
-        .convert_image => fill_image = true,
+        .convert_image => {
+            fill_image = true;
+            image_buffer_idx = 0;
+        },
         .set_brightness => {
             hub75_config.brightness = command_buffer[1];
             hub75Convert(last_image, &hub75_config);
@@ -127,7 +130,30 @@ fn runCommand() void {
     }
 }
 
-pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_sender: *const fn([]const u8) void) noreturn {
+fn commandHandler() void {
+    if (convert_image) {
+        convert_image = false;
+        const crc = std.mem.readInt(u32, image_buffer[image_buffer.len-4..], .little);
+        const img = image_buffer[0..image_buffer.len-4];
+        const calculated_crc = hal.crc32(img);
+        if (crc != calculated_crc) {
+            sender(error_response);
+        } else {
+            hub75Convert(img, &hub75_config);
+            last_image = img;
+            sender(success_response);
+        }
+    }
+    if (response.len != 0) {
+        sender(response);
+        if (response.ptr == success_response.ptr) {
+            runCommand();
+        }
+        response = no_response;
+    }
+}
+
+fn init(a: std.mem.Allocator, response_sender: *const fn([]const u8) void) void {
     dma_buffer = a.alloc(u16, hub75.getArraySize(&init_image.hub75_config)) catch {
         hal.ledErrorOn();
         while (true){}
@@ -141,6 +167,10 @@ pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_
     hub75Convert(&init_image.init_image, &init_image.hub75_config);
     last_image = &init_image.init_image;
     hub75_config = init_image.hub75_config;
+}
+
+pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_sender: *const fn([]const u8) void) noreturn {
+    init(a, response_sender);
     hal.startHub75Dma(dma_buffer);
 
     hal.startTimer();
@@ -149,26 +179,7 @@ pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_
     while (true) {
         asm volatile ("wfi");
         hal.wdtReset();
-        if (convert_image) {
-            convert_image = false;
-            const crc = std.mem.readInt(u32, image_buffer[image_buffer.len-4..], .little);
-            const img = image_buffer[0..image_buffer.len-4];
-            const calculated_crc = hal.crc32(img);
-            if (crc != calculated_crc) {
-                sender(error_response);
-            } else {
-                hub75Convert(img, &hub75_config);
-                last_image = img;
-                sender(success_response);
-            }
-        }
-        if (response.len != 0) {
-            sender(response);
-            if (response.ptr == success_response.ptr) {
-                runCommand();
-            }
-            response = no_response;
-        }
+        commandHandler();
         if (hal.timer_interrupt) {
             hal.timer_interrupt = false;
             led_counter += 1;
@@ -178,4 +189,95 @@ pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_
             }
         }
     }
+}
+
+var response_data: []const u8 = undefined;
+var response_sender_calls: usize = undefined;
+fn testingResponseSender(data: []const u8) void {
+    response_data = data;
+    response_sender_calls += 1;
+}
+
+test "noop command" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, 0, 0, 0xFF, 0xFF});
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
+    a.free(dma_buffer);
+}
+
+test "invalid command crc" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, 2, 30, 10, 10});
+    try std.testing.expectEqualSlices(u8, error_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, error_response, response_data);
+    a.free(dma_buffer);
+}
+
+test "invalid command code" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, 12, 30, 10, 10});
+    try std.testing.expectEqualSlices(u8, error_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, error_response, response_data);
+    a.free(dma_buffer);
+}
+
+test "set brightness command" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, 2, 30, ~@as(u8, 2), ~@as(u8, 30)});
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
+    try std.testing.expectEqual(hub75_config.brightness, 30);
+    a.free(dma_buffer);
+}
+
+test "convert command" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, 1, 30, ~@as(u8, 1), ~@as(u8, 30)});
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
+    response_sender_calls = 0;
+    for (0..init_image.init_image.len + 4) |_| {
+        processChar(0);
+    }
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
+    try std.testing.expectEqual(hub75_config.brightness, 30);
+    a.free(dma_buffer);
+}
+
+test "set initial image command" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    hub75_config.brightness = 0;
+    processChars(&.{0xFF, 3, 0, ~@as(u8, 3), ~@as(u8, 0)});
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
+    try std.testing.expectEqual(hub75_config.brightness, init_image.hub75_config.brightness);
+    a.free(dma_buffer);
 }
