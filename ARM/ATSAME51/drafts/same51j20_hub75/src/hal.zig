@@ -56,6 +56,7 @@ const HUB75_OE_PIN_MASK = 1 << HUB75_OE_PIN;
 
 pub var timer_interrupt: bool = undefined;
 pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
+pub var usart_callback: *const fn (data: u8) void = undefined;
 var dma_descriptors: [8]dmac.DmacDescriptor = undefined;
 
 export fn TC5_Handler() callconv(.c) void {
@@ -119,8 +120,7 @@ fn hub75Init() void {
 }
 
 fn usartCallback(data: u8) void {
-    _ = data;
-    //todo
+    usart_callback(data);
 }
 
 export fn SystemInit() callconv(.c) void {
@@ -150,6 +150,9 @@ pub fn wdtReset() void {
 }
 
 fn ws2812SpiSend(data: []const u8) bool {
+    while (dmac.isChannelEnabled(WS2812_DMA_CHANNEL)) {
+        asm volatile ("nop");
+    }
     dmac.startTransferMemoryToPeripheral8(WS2812_DMA_CHANNEL, data);
     return true;
 }
@@ -200,6 +203,12 @@ pub fn stopHub75Dma() void {
     dmac.channelDisable(HUB75_DMA_CHANNEL);
     HUB75_TIMER_INSTANCE.ctrla.enable = false;
     setHub75Oe();
+}
+
+pub fn crc32(data: []const u8) u32 {
+    _ = data;
+    //todo
+    return 0;
 }
 
 export fn DMAC_1_Handler() callconv(.c) void {

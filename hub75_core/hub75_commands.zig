@@ -3,7 +3,41 @@ const hal = @import("hal");
 const hub75 = @import("hub75");
 const init_image = @import("init_image");
 
+const COMMAND_MARKER: u8 = 0xFF;
+const REPLACE_MARKER: u8 = 0xFE;
+
+const State = enum(usize) {
+    idle,
+    command,
+    brightness,
+    checksum1,
+    checksum2,
+};
+
+const Command = enum(u8) {
+    none = 0,
+    convert_image = 1,
+    set_brightness = 2,
+    set_initial_image = 3,
+};
+
+const no_response: []const u8 = &.{};
+const error_response: []const u8 = &.{'e'};
+const success_response: []const u8 = &.{'k'};
+
 var dma_buffer: []u16 = undefined;
+var image_buffer: [init_image.init_image.len+4]u8 align(2) = undefined;
+var image_buffer_idx: usize = undefined;
+var command_buffer: [4]u8 = undefined;
+var fill_image: bool = undefined;
+var command: Command = undefined;
+var sender: *const fn([]const u8) void = undefined;
+var state: State = undefined;
+var response: []const u8 = undefined;
+var convert_image: bool = undefined;
+var replace: bool = undefined;
+var last_image : []align(2) const u8 = undefined;
+var hub75_config: hub75.Config = undefined;
 
 fn hub75Convert(image: []const u8, config: *const hub75.Config) void {
     hal.ledProcessingOn();
@@ -15,12 +49,98 @@ fn hub75Convert(image: []const u8, config: *const hub75.Config) void {
     hal.ledProcessingOff();
 }
 
-pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize) noreturn {
+pub fn processChars(data: []const u8) void {
+    for (data) |c| {
+        processChar(c);
+    }
+}
+
+fn checkChecksum() bool {
+    return command_buffer[2] == ~command_buffer[0] and command_buffer[3] == ~command_buffer[1];
+}
+
+pub fn processChar(c: u8) void {
+    switch (state) {
+        .idle => {
+            if (c == REPLACE_MARKER) {
+                replace = true;
+            } else {
+                if (!replace and c == COMMAND_MARKER) {
+                    state = .command;
+                } else {
+                    replace = false;
+                    if (fill_image) {
+                        image_buffer[image_buffer_idx] = c;
+                        image_buffer_idx += 1;
+                        if (image_buffer_idx == image_buffer.len) {
+                            fill_image = false;
+                            convert_image = true;
+                            image_buffer_idx = 0;
+                        }
+                    }
+                }
+            }
+        },
+        .command => {
+            if (std.enums.fromInt(Command, c)) |cmd| {
+                state = .brightness;
+                command_buffer[0] = c;
+                command = cmd;
+            } else {
+                response = error_response;
+            }
+        },
+        .brightness => {
+            if (c > 100) {
+                response = error_response;
+                state = .idle;
+            } else {
+                state = .checksum1;
+                command_buffer[1] = c;
+            }
+        },
+        .checksum1 => {
+            command_buffer[2] = c;
+            state = .checksum2;
+        },
+        .checksum2 => {
+            command_buffer[3] = c;
+            response = if (checkChecksum()) success_response else error_response;
+            state = .idle;
+        },
+    }
+}
+
+fn runCommand() void {
+    switch (command) {
+        .none => {},
+        .convert_image => fill_image = true,
+        .set_brightness => {
+            hub75_config.brightness = command_buffer[1];
+            hub75Convert(last_image, &hub75_config);
+        },
+        .set_initial_image => {
+            hub75Convert(&init_image.init_image, &init_image.hub75_config);
+            last_image = &init_image.init_image;
+            hub75_config = init_image.hub75_config;
+        }
+    }
+}
+
+pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_sender: *const fn([]const u8) void) noreturn {
     dma_buffer = a.alloc(u16, hub75.getArraySize(&init_image.hub75_config)) catch {
         hal.ledErrorOn();
         while (true){}
     };
+    sender = response_sender;
+    state = .idle;
+    response = no_response;
+    fill_image = false;
+    convert_image = false;
+    replace = false;
     hub75Convert(&init_image.init_image, &init_image.hub75_config);
+    last_image = &init_image.init_image;
+    hub75_config = init_image.hub75_config;
     hal.startHub75Dma(dma_buffer);
 
     hal.startTimer();
@@ -29,6 +149,26 @@ pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize) noreturn 
     while (true) {
         asm volatile ("wfi");
         hal.wdtReset();
+        if (convert_image) {
+            convert_image = false;
+            const crc = std.mem.readInt(u32, image_buffer[image_buffer.len-4..], .little);
+            const img = image_buffer[0..image_buffer.len-4];
+            const calculated_crc = hal.crc32(img);
+            if (crc != calculated_crc) {
+                sender(error_response);
+            } else {
+                hub75Convert(img, &hub75_config);
+                last_image = img;
+                sender(success_response);
+            }
+        }
+        if (response.len != 0) {
+            sender(response);
+            if (response.ptr == success_response.ptr) {
+                runCommand();
+            }
+            response = no_response;
+        }
         if (hal.timer_interrupt) {
             hal.timer_interrupt = false;
             led_counter += 1;
