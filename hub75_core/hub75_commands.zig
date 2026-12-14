@@ -15,10 +15,10 @@ const State = enum(usize) {
 };
 
 const Command = enum(u8) {
-    none = 0,
-    convert_image = 1,
-    set_brightness = 2,
-    set_initial_image = 3,
+    none = 2,
+    convert_image = 3,
+    set_brightness = 4,
+    set_initial_image = 5,
 };
 
 const no_response: []const u8 = &.{};
@@ -60,24 +60,25 @@ fn checkChecksum() bool {
 }
 
 pub fn processChar(c: u8) void {
+    if (c == REPLACE_MARKER) {
+        replace = true;
+        return;
+    } else {
+        if (!replace and c == COMMAND_MARKER) {
+            state = .command;
+            return;
+        }
+        replace = false;
+    }
     switch (state) {
         .idle => {
-            if (c == REPLACE_MARKER) {
-                replace = true;
-            } else {
-                if (!replace and c == COMMAND_MARKER) {
-                    state = .command;
-                } else {
-                    replace = false;
-                    if (fill_image) {
-                        image_buffer[image_buffer_idx] = c;
-                        image_buffer_idx += 1;
-                        if (image_buffer_idx == image_buffer.len) {
-                            fill_image = false;
-                            convert_image = true;
-                            image_buffer_idx = 0;
-                        }
-                    }
+            if (fill_image) {
+                image_buffer[image_buffer_idx] = c;
+                image_buffer_idx += 1;
+                if (image_buffer_idx == image_buffer.len) {
+                    fill_image = false;
+                    convert_image = true;
+                    image_buffer_idx = 0;
                 }
             }
         },
@@ -203,7 +204,7 @@ test "noop command" {
     const a = std.testing.allocator;
     init(a, &testingResponseSender);
     response_sender_calls = 0;
-    processChars(&.{0xFF, 0, 0, 0xFF, 0xFF});
+    processChars(&.{0xFF, @backingInt(Command.none), 0, ~@as(u8, 2), 0xFE, 0xFF});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
     try std.testing.expectEqual(response_sender_calls, 1);
@@ -215,7 +216,7 @@ test "invalid command crc" {
     const a = std.testing.allocator;
     init(a, &testingResponseSender);
     response_sender_calls = 0;
-    processChars(&.{0xFF, 2, 30, 10, 10});
+    processChars(&.{0xFF, @backingInt(Command.none), 30, 10, 10});
     try std.testing.expectEqualSlices(u8, error_response, response);
     commandHandler();
     try std.testing.expectEqual(response_sender_calls, 1);
@@ -227,7 +228,7 @@ test "invalid command code" {
     const a = std.testing.allocator;
     init(a, &testingResponseSender);
     response_sender_calls = 0;
-    processChars(&.{0xFF, 12, 30, 10, 10});
+    processChars(&.{0xFF, 22, 30, 10, 10});
     try std.testing.expectEqualSlices(u8, error_response, response);
     commandHandler();
     try std.testing.expectEqual(response_sender_calls, 1);
@@ -239,7 +240,7 @@ test "set brightness command" {
     const a = std.testing.allocator;
     init(a, &testingResponseSender);
     response_sender_calls = 0;
-    processChars(&.{0xFF, 2, 30, ~@as(u8, 2), ~@as(u8, 30)});
+    processChars(&.{0xFF, @backingInt(Command.set_brightness), 0xFE, 30, ~@as(u8, @backingInt(Command.set_brightness)), ~@as(u8, 30)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
     try std.testing.expectEqual(1, response_sender_calls);
@@ -252,7 +253,7 @@ test "convert command" {
     const a = std.testing.allocator;
     init(a, &testingResponseSender);
     response_sender_calls = 0;
-    processChars(&.{0xFF, 1, 30, ~@as(u8, 1), ~@as(u8, 30)});
+    processChars(&.{0xFF, @backingInt(Command.convert_image), 30, ~@as(u8, @backingInt(Command.convert_image)), ~@as(u8, 30)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
     try std.testing.expectEqual(1, response_sender_calls);
@@ -273,7 +274,7 @@ test "set initial image command" {
     init(a, &testingResponseSender);
     response_sender_calls = 0;
     hub75_config.brightness = 0;
-    processChars(&.{0xFF, 3, 0, ~@as(u8, 3), ~@as(u8, 0)});
+    processChars(&.{0xFF, @backingInt(Command.set_initial_image), 2, ~@as(u8, @backingInt(Command.set_initial_image)), ~@as(u8, 2)});
     try std.testing.expectEqualSlices(u8, success_response, response);
     commandHandler();
     try std.testing.expectEqual(1, response_sender_calls);
