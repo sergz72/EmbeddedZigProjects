@@ -17,6 +17,11 @@ pub const PllCharacteristicsH503 = PllCharacteristics{
     .wide_max_frequency = 560000000
 };
 
+pub const PllCharacteristicsH523 = PllCharacteristics{
+    .wide_min_frequency = 128000000,
+    .wide_max_frequency = 560000000
+};
+
 pub const PllCharacteristicsH563 = PllCharacteristics{
     .wide_min_frequency = 192000000,
     .wide_max_frequency = 836000000

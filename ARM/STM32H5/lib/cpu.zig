@@ -5,6 +5,13 @@ pub const Cpu = struct {
     pclk3_frequency: usize
 };
 
+pub fn setAll(frequency: usize) void {
+    cpu.current_frequency = frequency;
+    cpu.pclk1_frequency = frequency;
+    cpu.pclk2_frequency = frequency;
+    cpu.pclk3_frequency = frequency;
+}
+
 pub const LSI_FREQUENCY = 32000;
 
 pub var cpu = Cpu{
