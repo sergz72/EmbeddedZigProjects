@@ -188,7 +188,7 @@ pub fn startHub75Dma(dma_buffer: []u16) void {
         .length = dma_buffer.len,
         .srcaddr = @intFromPtr(dma_buffer.ptr),
         .dstaddr = @intFromPtr(&port.ports[HUB75_PORT].out),
-        .trigsrc = .tcc4_mc0,
+        .trigsrc = .tc4_mc0,
         .descriptors = &dma_descriptors,
     };
     dmac.initMemoryToPeripheralWithLli(&dma_init, true);
