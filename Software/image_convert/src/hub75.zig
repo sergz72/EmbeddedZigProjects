@@ -29,7 +29,8 @@ pub fn convert(bytes: []const u8, data: []u16, config: *const Config) bool {
     const color_shift_g = 5 - color_bits;
     const colors = std.mem.bytesAsSlice(Rgb565, bytes);
     const oe_counter_init = @as(usize, config.width) * @as(usize, config.brightness) / 100;
-    var pins = hub75_pins.Pins{.row_number = 0x1F};
+    var pins = hub75_pins.Pins{};
+    pins.setRowNumber(0x1F);
     var color_min: usize = 1;
     var data_idx: usize = 0;
     for (0..config.colors) |_| {
@@ -57,7 +58,7 @@ pub fn convert(bytes: []const u8, data: []u16, config: *const Config) bool {
                 pins.b1 = bv1 >= color_min;
 
                 if (oe_counter == 0) {
-                    pins.row_number = @truncate(line1);
+                    pins.setRowNumber(@truncate(line1));
                     pins.oe = true;
                 } else {
                     oe_counter -= 1;
