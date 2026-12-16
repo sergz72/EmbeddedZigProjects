@@ -21,11 +21,11 @@ const BUTTON_GPIO_INIT: gpio.GpioInit = .{
 var rcc_init = rcc.RccInit{};
 
 pub inline fn ledOn() void {
-    LED_PORT.setPins(LED_PIN_MASK);
+    LED_PORT.clearPins(LED_PIN_MASK);
 }
 
 pub inline fn ledOff() void {
-    LED_PORT.clearPins(LED_PIN_MASK);
+    LED_PORT.setPins(LED_PIN_MASK);
 }
 
 pub fn initClock(cpu_frequency: usize) void {

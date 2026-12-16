@@ -127,6 +127,8 @@ fn initHub75() void {
 
 fn initLeds() void {
     rcc.rcc.hpenr.ahb2.gpioaen = true;
+    ledProcessingOff();
+    ledErrorOff();
     LED_PORT.init(LED_RED_PIN_MASK | LED_YELLOW_PIN_MASK, LED_GPIO_INIT);
 }
 
@@ -143,15 +145,19 @@ export fn SystemInit() callconv(.c) void {
 }
 
 pub inline fn ledErrorOn() void {
+    LED_PORT.clearPins(LED_RED_PIN_MASK);
+}
+
+inline fn ledErrorOff() void {
     LED_PORT.setPins(LED_RED_PIN_MASK);
 }
 
 pub inline fn ledProcessingOn() void {
-    LED_PORT.setPins(LED_YELLOW_PIN_MASK);
+    LED_PORT.clearPins(LED_YELLOW_PIN_MASK);
 }
 
 pub inline fn ledProcessingOff() void {
-    LED_PORT.clearPins(LED_YELLOW_PIN_MASK);
+    LED_PORT.setPins(LED_YELLOW_PIN_MASK);
 }
 
 pub fn ledTimerToggle() void {
