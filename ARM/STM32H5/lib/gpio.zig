@@ -86,6 +86,8 @@ pub const Gpio = extern struct {
                     hslvr |= @as(u32, 1) << shift1;
                 }
             }
+            pins >>= 1;
+            if (pins == 0) break;
             if (shift4 == 28) {
                 shift4 = 0;
                 afridx += 1;
@@ -98,7 +100,6 @@ pub const Gpio = extern struct {
             mask1 <<= 1;
             shift1 += 1;
             shift2 += 2;
-            pins >>= 1;
         }
         self.moder = moder;
         self.otyper = otype;
