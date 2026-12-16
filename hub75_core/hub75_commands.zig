@@ -39,12 +39,18 @@ var replace: bool = undefined;
 var last_image : []align(2) const u8 = undefined;
 var hub75_config: hub75.Config = undefined;
 
+fn stop() noreturn {
+    hal.ledErrorOn();
+    hal.stopHub75Dma();
+    while (true) {
+        asm volatile ("wfi");
+    }
+}
+
 fn hub75Convert(image: []const u8, config: *const hub75.Config) void {
     hal.ledProcessingOn();
     if (!hub75.convert(image, dma_buffer, config)) {
-        hal.ledErrorOn();
-        hal.stopHub75Dma();
-        while (true) {}
+        stop();
     }
     hal.ledProcessingOff();
 }
@@ -169,6 +175,14 @@ fn init(a: std.mem.Allocator, response_sender: *const fn([]const u8) void) void 
     hub75Convert(&init_image.init_image, &init_image.hub75_config);
     last_image = &init_image.init_image;
     hub75_config = init_image.hub75_config;
+}
+
+pub const panic = std.debug.FullPanic(myPanic);
+
+fn myPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
+    _ = msg;
+    _ = first_trace_addr;
+    stop();
 }
 
 pub fn mainLoop(a: std.mem.Allocator, periodic_timer_frequency: usize, response_sender: *const fn([]const u8) void) noreturn {
