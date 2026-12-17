@@ -260,7 +260,7 @@ pub fn setVos(value: Vos) void {
 }
 
 pub fn enableUsbPower() void {
-    if (dbgmcu.dbgmcu.idcode.dev_id == .h562_563_573) {
+    if (dbgmcu.dbgmcu.idcode.dev_id == .h562_563_573 or dbgmcu.dbgmcu.idcode.dev_id == .h523_533) {
         pwr.usbscr = PwrUsbscr{.usb33den = true, .usb33sv = true};
         while (!pwr.vmsr.usb33rdy) {
             asm volatile ("nop");
