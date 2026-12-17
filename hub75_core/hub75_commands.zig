@@ -71,15 +71,17 @@ fn checkChecksum() bool {
 }
 
 pub fn processChar(c: u8) void {
-    if (c == REPLACE_MARKER) {
-        replace = true;
-        return;
+    if (replace) {
+        replace = false;
     } else {
-        if (!replace and c == COMMAND_MARKER) {
+        if (c == REPLACE_MARKER) {
+            replace = true;
+            return;
+        }
+        if (c == COMMAND_MARKER) {
             state = .command;
             return;
         }
-        replace = false;
     }
     switch (state) {
         .idle => {
@@ -240,6 +242,18 @@ test "invalid command crc" {
     commandHandler();
     try std.testing.expectEqual(response_sender_calls, 1);
     try std.testing.expectEqualSlices(u8, error_response, response_data);
+    a.free(dma_buffer);
+}
+
+test "command with 0xFE" {
+    const a = std.testing.allocator;
+    init(a, &testingResponseSender);
+    response_sender_calls = 0;
+    processChars(&.{0xFF, @backingInt(Command.set_brightness), 1, ~@as(u8, @backingInt(Command.set_brightness)), 0xFE, 0xFE});
+    try std.testing.expectEqualSlices(u8, success_response, response);
+    commandHandler();
+    try std.testing.expectEqual(response_sender_calls, 1);
+    try std.testing.expectEqualSlices(u8, success_response, response_data);
     a.free(dma_buffer);
 }
 
