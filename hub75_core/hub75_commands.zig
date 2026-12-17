@@ -2,6 +2,7 @@ const std = @import("std");
 const hal = @import("hal");
 const hub75 = @import("hub75");
 const init_image = @import("init_image");
+const builtin = @import("builtin");
 
 const COMMAND_MARKER: u8 = 0xFF;
 const REPLACE_MARKER: u8 = 0xFE;
@@ -42,8 +43,12 @@ var hub75_config: hub75.Config = undefined;
 fn stop() noreturn {
     hal.ledErrorOn();
     hal.stopHub75Dma();
-    while (true) {
-        asm volatile ("wfi");
+    if (builtin.is_test) {
+        @panic("Stop in test mode");
+    } else {
+        while (true) {
+            asm volatile ("wfi");
+        }
     }
 }
 

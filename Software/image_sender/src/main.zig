@@ -104,8 +104,15 @@ fn sendCommand(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, cmd: Co
 }
 
 fn sendData(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, data: []const u8) ![]const u8 {
+    const Crc32Mpeg2 = std.hash.crc.@"CRC-32/MPEG-2";
+    const checksum = Crc32Mpeg2.hash(data);
+    var crc_buffer: [4]u8 = undefined;
+    std.mem.writeInt(u32, &crc_buffer, checksum, .little);
     var c = SerialCommand{};
     for (data) |b| {
+        c.addCharWithReplace(b);
+    }
+    for (crc_buffer) |b| {
         c.addCharWithReplace(b);
     }
     try writer.interface.writeAll(c.buffer[0..c.idx]);
