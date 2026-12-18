@@ -85,6 +85,18 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dsu = b.addModule("dsu", .{
+        .root_source_file = b.path("../lib/dsu.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const pac = b.addModule("pac", .{
+        .root_source_file = b.path("../lib/pac.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const nvic = b.addModule("nvic", .{
         .root_source_file = b.path("../../lib/nvic.zig"),
         .target = target,
@@ -120,12 +132,6 @@ pub fn build(b: *std.Build) !void {
 
     const dma_sender = b.addModule("dma_sender", .{
         .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const ws2812 = b.addModule("ws2812", .{
-        .root_source_file = b.path("../../../common_lib/ws2812_spi.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -169,7 +175,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "sercom", .module = sercom },
             .{ .name = "port", .module = port },
             .{ .name = "dmac", .module = dmac },
-            .{ .name = "ws2812", .module = ws2812 },
+            .{ .name = "dsu", .module = dsu },
+            .{ .name = "pac", .module = pac },
         },
     });
 

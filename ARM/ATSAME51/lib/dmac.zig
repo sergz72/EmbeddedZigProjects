@@ -576,6 +576,10 @@ pub fn initMemoryToPeripheralWithLli(init_data: *const DmaChannelInitMemoryToPer
     dmac.ch[init_data.channel].intenset = DmacChInt{.tcmpl = true, .terr = true};
 }
 
+pub fn isChannelEnabled(channel: u5) bool {
+    return dmac.ch[channel].ctrla.enable;
+}
+
 var descriptors: [32]DmacDescriptor align(16) = undefined;
 var writeback: [32]DmacDescriptor align(16) = undefined;
 

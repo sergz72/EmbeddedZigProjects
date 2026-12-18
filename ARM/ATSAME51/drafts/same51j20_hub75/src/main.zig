@@ -7,9 +7,7 @@ const board = @import("board");
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
-    hal.ws2812_instance.init(a) catch { while (true){} };
-
     hal.usart_callback = &hub75_commands.processChar;
 
-    hub75_commands.mainLoop(a, 2, board.usartWriteCharsDma);
+    hub75_commands.mainLoop(a, 10, board.usartWriteChars);
 }

@@ -1,7 +1,7 @@
+const std = @import("std");
 const tc = @import("tc");
 const sercom = @import("sercom");
 const dmac = @import("dmac");
-const ws2812 = @import("ws2812");
 const mclk = @import("mclk");
 const gclk = @import("gclk");
 const cpu = @import("cpu");
@@ -10,20 +10,21 @@ const interrupts = @import("interrupts");
 const board = @import("board");
 const wdt = @import("wdt");
 const port = @import("port");
+const dsu = @import("dsu");
+const pac = @import("pac");
+
+const LED_RED_PIN = 10;
+const LED_RED_PIN_MASK = 1 << LED_RED_PIN;
+const LED_RED_PORT = 0;
+const LED_YELLOW_PIN = 11;
+const LED_YELLOW_PIN_MASK = 1 << LED_YELLOW_PIN;
+const LED_YELLOW_PORT = 0;
 
 const PERIODIC_TIMER_INSTANCE = tc.tc5_16;
 const HUB75_TIMER_INSTANCE = tc.tc4_16;
 
-const WS2812_INSTANCE = sercom.sercom1;
-const WS2812_PORT = 1;
-const WS2812_TX_PIN = 23;
-const WS2812_TX_PIN_MASK = 1 << WS2812_TX_PIN;
-const WS2812_DOPO = 2;
-const WS2812_DMA_CHANNEL = 1;
-const WS2812_BRIGHTNESS = 20;
-
 const HUB75_REFRESH_FREQUENCY = 50;
-const HUB75_DMA_CHANNEL = 2;
+const HUB75_DMA_CHANNEL = 1;
 const HUB75_PORT = 1;
 const HUB75_R0_PIN = 0;
 const HUB75_R0_PIN_MASK = 1 << HUB75_R0_PIN;
@@ -55,7 +56,6 @@ const HUB75_OE_PIN = 13;
 const HUB75_OE_PIN_MASK = 1 << HUB75_OE_PIN;
 
 pub var timer_interrupt: bool = undefined;
-pub var ws2812_instance = ws2812.Ws2812Spi{.spi_send = ws2812SpiSend, .led_count = 1, .start_pause = 20, .end_pause = 20};
 pub var usart_callback: *const fn (data: u8) void = undefined;
 var dma_descriptors: [8]dmac.DmacDescriptor = undefined;
 
@@ -65,9 +65,6 @@ export fn TC5_Handler() callconv(.c) void {
 }
 
 inline fn clocksInit() void {
-    //WS2812
-    mclk.mclk.apbamask.sercom1 = true;
-    gclk.channelEnable(.sercom1_core, 0);
     //Periodic timer
     mclk.mclk.apbcmask.tc5 = true;
     //HUB75 timer
@@ -77,7 +74,7 @@ inline fn clocksInit() void {
 
 inline fn periodicTimerInit() void {
     timer_interrupt = false;
-    PERIODIC_TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 2048), .div1024);
+    PERIODIC_TIMER_INSTANCE.initTimerInterrupt(@truncate(cpu.cpu.current_frequency / 10240), .div1024);
     nvic.enableInterrupt(interrupts.Interrupt.TC5.toU8());
 }
 
@@ -85,24 +82,8 @@ inline fn hub75TimerInit(frequency: usize) void {
     HUB75_TIMER_INSTANCE.initTimerForDma(@truncate(cpu.cpu.current_frequency / frequency), .div1);
 }
 
-inline fn ws2812Init() void {
-    const parameters: sercom.SpiHostInitParameters = .{
-        .baud = 2500000,
-        .clock_frequency = cpu.cpu.current_frequency,
-        .dipo = 0,
-        .dopo = WS2812_DOPO,
-        .tx_pin = WS2812_TX_PIN,
-        .rx_pin = null,
-        .sck_pin = null,
-        .ss_pin = null,
-        .pmux = .C,
-        .port = WS2812_PORT,
-        .cpol = false,
-        .cpha = false
-    };
-    _ = WS2812_INSTANCE.spi.initHost(parameters);
-    dmac.initMemoryToPeripheral8(WS2812_DMA_CHANNEL, @intFromPtr(&WS2812_INSTANCE.spi.data), .sercom1_tx);
-    nvic.enableInterrupt(interrupts.Interrupt.DMAC_1.toU8());
+inline fn dsuInit() void {
+    pac.pac.wrctrl = pac.PacWrctrl{.key = .clr, .perid = .dsu};
 }
 
 inline fn dmaInit() void {
@@ -119,18 +100,26 @@ fn hub75Init() void {
         HUB75_LATCH_PIN_MASK | HUB75_OE_PIN_MASK;
 }
 
+fn ledsInit() void {
+    ledErrorOff();
+    ledProcessingOff();
+    port.ports[LED_RED_PORT].dirset = LED_RED_PIN_MASK;
+    port.ports[LED_YELLOW_PORT].dirset = LED_YELLOW_PIN_MASK;
+}
+
 fn usartCallback(data: u8) void {
     usart_callback(data);
 }
 
 export fn SystemInit() callconv(.c) void {
-    board.init(100_000_000, 115200, &usartCallback, true);
+    board.init(100_000_000, 500000, &usartCallback, false);
     clocksInit();
+    ledsInit();
     dmaInit();
+    dsuInit();
     periodicTimerInit();
-    ws2812Init();
     hub75Init();
-    wdt.init(10000);
+    wdt.init(1000);
 }
 
 pub inline fn startTimer() void {
@@ -149,32 +138,20 @@ pub fn wdtReset() void {
     wdt.reset();
 }
 
-fn ws2812SpiSend(data: []const u8) bool {
-    while (dmac.isChannelEnabled(WS2812_DMA_CHANNEL)) {
-        asm volatile ("nop");
-    }
-    dmac.startTransferMemoryToPeripheral8(WS2812_DMA_CHANNEL, data);
-    return true;
-}
-
-pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
-    _ = channel;
-    return ws2812_instance.send(colors);
-}
-
 pub inline fn ledErrorOn() void {
-    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = WS2812_BRIGHTNESS, .g = 0, .b = 0 } };
-    _ = ws2812Set(0, &colors);
+    port.ports[LED_RED_PORT].outset = LED_RED_PIN_MASK;
+}
+
+pub inline fn ledErrorOff() void {
+    port.ports[LED_RED_PORT].outclr = LED_RED_PIN_MASK;
 }
 
 pub inline fn ledProcessingOn() void {
-    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = 0, .g = WS2812_BRIGHTNESS, .b = 0 } };
-    _ = ws2812Set(0, &colors);
+    port.ports[LED_YELLOW_PORT].outset = LED_YELLOW_PIN_MASK;
 }
 
 pub inline fn ledProcessingOff() void {
-    var colors: [1]ws2812.Ws2812Rgb = .{ .{ .r = 0, .g = 0, .b = 0 } };
-    _ = ws2812Set(0, &colors);
+    port.ports[LED_YELLOW_PORT].outclr = LED_YELLOW_PIN_MASK;
 }
 
 pub inline fn ledTimerToggle() void {
@@ -205,17 +182,15 @@ pub fn stopHub75Dma() void {
     setHub75Oe();
 }
 
-pub fn crc32(data: []const u8) u32 {
-    _ = data;
-    //todo
-    return 0;
+pub fn crc32(data: []const align(4) u8) u32 {
+    if (data.len == 0 or data.len & 3 != 0) return 0;
+    const d = std.mem.bytesAsSlice(u32, data);
+    return dsu.crc32(d) catch {
+        return 0;
+    };
 }
 
 export fn DMAC_1_Handler() callconv(.c) void {
-    dmac.clearInterruptFlags(WS2812_DMA_CHANNEL);
-}
-
-export fn DMAC_2_Handler() callconv(.c) void {
     setHub75Oe();
     dmac.clearInterruptFlags(HUB75_DMA_CHANNEL);
     ledErrorOn();

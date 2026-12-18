@@ -110,9 +110,20 @@ pub fn usartWrite(c: u8) void {
     USART_INSTANCE.usart.write(c);
 }
 
+pub fn usartWriteChars(data: []const u8) void {
+    for (data) |c| {
+        USART_INSTANCE.usart.write(c);
+    }
+}
+
 pub fn shellWriteCharDma(byte: u8) void {
     usartWriteDma(byte);
     usartFlushDma();
+}
+
+pub fn usartWriteCharsDma(data: []const u8) void {
+    dma_sender_instance.send(data);
+    dma_sender_instance.start();
 }
 
 pub fn usartWriteDma(byte: u8) void {

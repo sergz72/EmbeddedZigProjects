@@ -1,6 +1,45 @@
 const std = @import("std");
 const posix = std.posix;
 
+const ConfigError = error {
+    InvalidBaudRate,
+    InvalidReadTimeout,
+    InvalidCrcType,
+};
+
+const CrcType = enum(u32) {
+    mpeg2,
+    crc32,
+};
+
+const Config = struct {
+    baud_rate: u32,
+    read_timeout: u8,
+    crc_type: []u8,
+
+    fn validate(self: *const Config) ConfigError!CrcType {
+        if (self.baud_rate == 0) {
+            return ConfigError.InvalidBaudRate;
+        }
+        if (self.read_timeout == 0) {
+            return ConfigError.InvalidReadTimeout;
+        }
+        if (std.mem.eql(u8, self.crc_type, "mpeg2")) {
+            return CrcType.mpeg2;
+        }
+        if (std.mem.eql(u8, self.crc_type, "crc32")) {
+            return CrcType.crc32;
+        }
+        return ConfigError.InvalidCrcType;
+    }
+};
+
+fn readConfig(dir: std.Io.Dir, io: std.Io, allocator: std.mem.Allocator, path: []const u8) !std.json.Parsed(Config) {
+    const data = try dir.readFileAlloc(io, path, allocator, .unlimited);
+    defer allocator.free(data);
+    return std.json.parseFromSlice(Config, allocator, data, .{.allocate = .alloc_always});
+}
+
 const Command = enum(u8) {
     convert = 3,
     brightness = 4,
@@ -41,17 +80,39 @@ const SerialCommand = struct {
 var wbuffer: [10240]u8 = undefined;
 var rbuffer: [16]u8 = undefined;
 
-fn openSerialPort(io: std.Io, dir: std.Io.Dir, port_name: []const u8) !std.Io.File {
+const Termios2 = extern struct {
+    iflag: std.os.linux.tc_iflag_t,
+    oflag: std.os.linux.tc_oflag_t,
+    cflag: std.os.linux.tc_cflag_t,
+    lflag: std.os.linux.tc_lflag_t,
+    line: std.os.linux.cc_t,
+    cc: [std.os.linux.NCCS]std.os.linux.cc_t,
+    ispeed: u32,
+    ospeed: u32,
+};
+
+fn openSerialPort(io: std.Io, dir: std.Io.Dir, port_name: []const u8, config: *const Config) !std.Io.File {
     const file = try dir.openFile(io, port_name, .{
         .mode = .read_write,
     });
 
-    // Fetch current terminal attributes
-    var termios = try posix.tcgetattr(file.handle);
+    var termios: Termios2 = undefined;
+    if (std.os.linux.ioctl(file.handle, std.os.linux.T.CGETS2, @intFromPtr(&termios)) != 0) {
+        return error.IoctlFailed;
+    }
 
-    // Configure baud rate (e.g., 115200)
-    termios.ispeed = .B500000;
-    termios.ospeed = .B500000;
+    // Clear existing baud rate bits and set BOTHER (0o010000)
+    var cflag: u32 = @bitCast(termios.cflag);
+    const CBAUD: u32 = 0o010017;
+    const BOTHER: u32 = 0o010000;
+    const IBSHIFT: u32 = 16;
+    cflag &= ~(CBAUD | (CBAUD << IBSHIFT));
+    cflag |= BOTHER | (BOTHER << IBSHIFT);
+    termios.cflag = @bitCast(cflag);
+
+    // Set exact numeric baud rate
+    termios.ispeed = config.baud_rate;
+    termios.ospeed = config.baud_rate;
 
     // 8N1 configuration (8 data bits, no parity, 1 stop bit)
     termios.cflag.CSIZE = .CS8;
@@ -75,10 +136,11 @@ fn openSerialPort(io: std.Io, dir: std.Io.Dir, port_name: []const u8) !std.Io.Fi
 
     // Blocking read: wait for at least 1 byte, timeout is 500 ms
     termios.cc[@intFromEnum(posix.V.MIN)] = 0;
-    termios.cc[@intFromEnum(posix.V.TIME)] = 10;
+    termios.cc[@intFromEnum(posix.V.TIME)] = config.read_timeout;
 
-    // Apply settings immediately
-    try posix.tcsetattr(file.handle, .NOW, termios);
+    if (std.os.linux.ioctl(file.handle, std.os.linux.T.CSETS2, @intFromPtr(&termios)) != 0) {
+        return error.IoctlFailed;
+    }
 
     return file;
 }
@@ -103,9 +165,11 @@ fn sendCommand(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, cmd: Co
     return rbuffer[0..length];
 }
 
-fn sendData(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, data: []const u8) ![]const u8 {
-    const Crc32Mpeg2 = std.hash.crc.@"CRC-32/MPEG-2";
-    const checksum = Crc32Mpeg2.hash(data);
+fn sendData(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, data: []const u8, crc_type: CrcType) ![]const u8 {
+    const checksum = switch (crc_type) {
+        CrcType.mpeg2 => std.hash.crc.@"CRC-32/MPEG-2".hash(data),
+        CrcType.crc32 => std.hash.crc.@"CRC-32/ISO-HDLC".hash(data),
+    };
     var crc_buffer: [4]u8 = undefined;
     std.mem.writeInt(u32, &crc_buffer, checksum, .little);
     var c = SerialCommand{};
@@ -127,13 +191,20 @@ pub fn main(init: std.process.Init) !void {
 
     const args = try init.minimal.args.toSlice(allocator);
 
-    if (args.len != 3 and args.len != 4) {
-        std.debug.print("Usage: image_sender device_name command,brightness [file_name]\n", .{});
+    if (args.len != 4 and args.len != 5) {
+        std.debug.print("Usage: image_sender config_file device_name command,brightness [file_name]\n", .{});
         return;
     }
 
-    const device_name = args[1];
-    const command = args[2];
+    const io = init.io;
+    const dir = std.Io.Dir.cwd();
+
+    const pconfig = try readConfig(dir, io, allocator, args[1]);
+    const config = pconfig.value;
+    const crc_type = try config.validate();
+
+    const device_name = args[2];
+    const command = args[3];
 
     var it = std.mem.splitScalar(u8, command, ',');
     const cmd = if (it.next()) |c| 
@@ -158,9 +229,6 @@ pub fn main(init: std.process.Init) !void {
     
     if (std.meta.stringToEnum(Command, cmd)) |c| {
 
-        const io = init.io;
-        const dir = std.Io.Dir.cwd();
-
         var data: ?[]const u8 = null;
         if (c == .convert) {
             if (args.len != 4) {
@@ -176,7 +244,7 @@ pub fn main(init: std.process.Init) !void {
         }
         defer if (data) |d| allocator.free(d);
 
-        const file = try openSerialPort(io, dir, device_name);
+        const file = try openSerialPort(io, dir, device_name, &config);
         defer file.close(io);
         var reader = file.reader(io, &.{});
         var writer = file.writer(io, &wbuffer);
@@ -185,7 +253,7 @@ pub fn main(init: std.process.Init) !void {
         std.debug.print("{s}\n", .{response});
 
         if (c == .convert and response.len == 1 and response[0] == 'k') {
-            const response2 = try sendData(&reader, &writer, data.?);
+            const response2 = try sendData(&reader, &writer, data.?, crc_type);
             std.debug.print("{s}\n", .{response2});
         }
     } else {
