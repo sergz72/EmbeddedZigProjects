@@ -20,7 +20,8 @@ pub fn build(b: *std.Build) void {
             .imports = &.{
                 .{ .name = "shell", .module = shell }
             },
-        })
+        }),
+        .use_llvm = true
     });
 
     b.installArtifact(exe);

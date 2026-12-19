@@ -1,10 +1,13 @@
 const std = @import("std");
+const builtin = @import("builtin");
 
 const ESC = 0x1B;
 const SHELL_UP_KEY   = 0x1F;
 const SHELL_DOWN_KEY = 0x1E;
 
 const COMMAND_SIZE = 128;
+
+const INACTIVE = std.math.maxInt(usize);
 
 pub const ShellError = error {
     TooManyCommands
@@ -38,10 +41,13 @@ pub const ShellInit = struct {
 };
 
 pub const ShellSource = struct {
-    history: [][]u8,
-    history_size: usize,
+    saved_commands: [][]u8,
+    saved_commands_offset: usize,
+    saved_commands_length: usize,
+    saved_commands_buffer: []u8,
+    history: []usize,
     history_offset: usize,
-    history_buffer: []u8,
+    history_view_offset: usize,
     command: [COMMAND_SIZE]u8,
     command_idx: usize,
     command_ready: bool,
@@ -49,18 +55,29 @@ pub const ShellSource = struct {
     esc_sequence_idx: usize,
     source_init: *const ShellSourceInit,
 
+    fn deinit(self: *ShellSource, allocator: std.mem.Allocator) void {
+        allocator.free(self.saved_commands);
+        allocator.free(self.saved_commands_buffer);
+        allocator.free(self.history);
+    }
+
     fn init(self: *ShellSource, init_data: *const ShellInit, allocator: std.mem.Allocator, idx: usize) error{OutOfMemory}!void {
-        const history = try allocator.alloc([]u8, init_data.history_length);
-        const history_buffer = try allocator.alloc(u8, init_data.history_length * init_data.max_command_length);
-        var hidx: usize = 0;
-        for (history) |*h| {
-            h.* = history_buffer[hidx..hidx];
-            hidx += init_data.max_command_length;
+        const saved_commands = try allocator.alloc([]u8, init_data.history_length);
+        const saved_commands_buffer = try allocator.alloc(u8, init_data.history_length * init_data.max_command_length);
+        const history = try allocator.alloc(usize, init_data.history_length);
+        @memset(history, INACTIVE);
+        var cidx: usize = 0;
+        for (saved_commands) |*c| {
+            c.* = saved_commands_buffer[cidx..cidx];
+            cidx += init_data.max_command_length;
         }
+        self.saved_commands = saved_commands;
+        self.saved_commands_offset = 0;
+        self.saved_commands_length = 0;
+        self.saved_commands_buffer = saved_commands_buffer;
         self.history = history;
         self.history_offset = 0;
-        self.history_size = 0;
-        self.history_buffer = history_buffer;
+        self.history_view_offset = 0;
         self.command_idx = 0;
         self.command_ready = false;
         self.esc_sequence_idx = 0;
@@ -129,45 +146,96 @@ pub const ShellSource = struct {
         }
     }
 
+    fn searchInSavedCommands(self: *ShellSource, command: []const u8) ?usize {
+        if (builtin.is_test) std.debug.print("Searching in saved commands: {s}\n", .{command});
+        var idx = self.saved_commands_offset;
+        for (0..self.saved_commands_length) |_| {
+            if (idx == 0) {
+                idx = self.saved_commands.len - 1;
+            } else {
+              idx -= 1;
+            }
+            if (std.mem.eql(u8, self.saved_commands[idx], command)) {
+                if (builtin.is_test) std.debug.print("Command found in saved commands\n", .{});
+                return idx;
+            }
+        }
+        if (builtin.is_test) std.debug.print("Command not found in saved commands\n", .{});
+        return null;
+    }
+
+    fn removeFromHistory(self: *ShellSource, idx: usize) void {
+        if (builtin.is_test) std.debug.print("Removing from history: {d}\n", .{idx});
+        for (self.history) |*h| {
+            if (h.* == idx) {
+                h.* = INACTIVE;
+            }
+        }
+    }
+
     fn saveCommandToHistory(self: *ShellSource) void {
-        var h = self.history[self.history_offset];
-        h.len = self.command_idx;
-        @memcpy(h, self.command[0..self.command_idx]);
+        const command = self.command[0..self.command_idx];
+        if (self.searchInSavedCommands(command)) |idx| {
+            self.removeFromHistory(idx);
+            self.history[self.history_offset] = idx;
+        } else {
+            var h = &self.saved_commands[self.saved_commands_offset];
+            h.len = self.command_idx;
+            @memcpy(h.*, command);
+            self.history[self.history_offset] = self.saved_commands_offset;
+            self.saved_commands_offset += 1;
+            if (self.saved_commands_offset >= self.saved_commands.len) {
+                self.saved_commands_offset = 0;
+            }
+            if (self.saved_commands_length < self.saved_commands.len) {
+                self.saved_commands_length += 1;
+            }
+        }
         self.history_offset += 1;
         if (self.history_offset >= self.history.len) {
             self.history_offset = 0;
         }
+        self.history_view_offset = self.history_offset;
     }
 
     fn clearTtyString(self: *ShellSource) !void {
         _ = try self.source_init.writer.write("\r\x1b[2K");
     }
 
-    fn getPreviousCommand(self: *ShellSource) !void {
-        try self.clearTtyString();
-        if (self.history_offset != 0) {
-            self.history_offset -= 1;
-        } else {
-            self.history_offset = self.history.len - 1;
+    fn replaceCommand(self: *ShellSource) !bool {
+        const idx = self.history[self.history_view_offset];
+        if (idx != INACTIVE) {
+            try self.clearTtyString();
+            const cmd = self.saved_commands[idx];
+            const l = cmd.len;
+            self.command_idx = l;
+            if (l == 0) return true;
+            _ = try self.source_init.writer.write(cmd);
+            @memcpy(self.command[0..l], cmd);
+            return true;
         }
-        const l = self.history[self.history_offset].len;
-        self.command_idx = l;
-        if (l == 0) return;
-        _ = try self.source_init.writer.write(self.history[self.history_offset]);
-        @memcpy(self.command[0..l], self.history[self.history_offset]);
+        return false;
+    }
+
+    fn getPreviousCommand(self: *ShellSource) !void {
+        for (0..self.history.len) |_| {
+            if (self.history_view_offset != 0) {
+                self.history_view_offset -= 1;
+            } else {
+                self.history_view_offset = self.history.len - 1;
+            }
+            if (try self.replaceCommand()) return;
+        }
     }
 
     fn getNextCommand(self: *ShellSource) !void {
-        try self.clearTtyString();
-        self.history_offset += 1;
-        if (self.history_offset >= self.history.len) {
-            self.history_offset = 0;
+        for (0..self.history.len) |_| {
+            self.history_view_offset += 1;
+            if (self.history_view_offset >= self.history.len) {
+                self.history_view_offset = 0;
+            }
+            if (try self.replaceCommand()) return;
         }
-        const l = self.history[self.history_offset].len;
-        self.command_idx = l;
-        if (l == 0) return;
-        _ = try self.source_init.writer.write(self.history[self.history_offset]);
-        @memcpy(self.command[0..l], self.history[self.history_offset]);
     }
 };
 
@@ -179,6 +247,15 @@ pub const Shell = struct {
     commands: []*const ShellCommand,
     next_command_idx: usize,
     sources: []ShellSource,
+
+    pub fn deinit(self: *Shell, allocator: std.mem.Allocator) void {
+        for (self.sources) |*source| {
+            source.deinit(allocator);
+        }
+        allocator.free(self.commands);
+        allocator.free(self.argv);
+        allocator.free(self.sources);
+    }
 
     pub fn init(init_data: *const ShellInit, allocator: std.mem.Allocator) error{OutOfMemory}!*Shell {
         const commands = try allocator.alloc(*const ShellCommand, init_data.max_commands);
@@ -319,11 +396,58 @@ test "buildArgs" {
             }
         }
     };
-    var allocator: std.heap.DebugAllocator(.{}) = .init;
-    var sh = try Shell.init(&shell_init, allocator.allocator());
+    var sh = try Shell.init(&shell_init, testing.allocator);
+    defer {
+        sh.deinit(testing.allocator);
+        testing.allocator.destroy(sh);
+    }
     try testing.expect(sh.buildArgs("test command 123"));
     try testing.expectEqual(@as(usize, 3), sh.argc);
     try testing.expectEqualStrings("test", sh.argv[0]);
     try testing.expectEqualStrings("command", sh.argv[1]);
     try testing.expectEqualStrings("123", sh.argv[2]);
+}
+
+test "saveCommandToHistory" {
+    const testing = std.testing;
+    var writer = std.Io.File.stdout().writer(testing.io, &.{}).interface;
+    const shell_init = ShellInit{
+        .max_commands = 50,
+        .max_parameters = 10,
+        .max_parameter_length = 50,
+        .max_command_length = 100,
+        .history_length = 20,
+        .source_init = &.{
+            ShellSourceInit{
+                .writer = &writer,
+                .echo_func = &testEcho
+            }
+        }
+    };
+    var source: ShellSource = undefined;
+    try source.init(&shell_init, testing.allocator, 0);
+    defer source.deinit(testing.allocator);
+    @memcpy(source.command[0..13], "test command1");
+    source.command_idx = 13;
+    source.saveCommandToHistory();
+    try testing.expectEqual(1, source.history_offset);
+    try testing.expectEqual(1, source.history_view_offset);
+    try testing.expectEqual(0, source.history[0]);
+    @memcpy(source.command[0..13], "test command2");
+    source.command_idx = 13;
+    source.saveCommandToHistory();
+    try testing.expectEqual(2, source.history_offset);
+    try testing.expectEqual(2, source.history_view_offset);
+    try testing.expectEqual(0, source.history[0]);
+    try testing.expectEqual(1, source.history[1]);
+    @memcpy(source.command[0..13], "test command1");
+    source.command_idx = 13;
+    source.saveCommandToHistory();
+    try testing.expectEqual(3, source.history_offset);
+    try testing.expectEqual(3, source.history_view_offset);
+    try testing.expectEqualStrings("test command1", source.saved_commands[0]);
+    try testing.expectEqualStrings("test command2", source.saved_commands[1]);
+    try testing.expectEqual(INACTIVE, source.history[0]);
+    try testing.expectEqual(1, source.history[1]);
+    try testing.expectEqual(0, source.history[2]);
 }
