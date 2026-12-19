@@ -9,7 +9,7 @@ const ConfigError = error {
 
 const CrcType = enum(u32) {
     mpeg2,
-    crc32,
+    jamcrc,
 };
 
 const Config = struct {
@@ -24,11 +24,11 @@ const Config = struct {
         if (self.read_timeout == 0) {
             return ConfigError.InvalidReadTimeout;
         }
-        if (std.mem.eql(u8, self.crc_type, "mpeg2")) {
+        if (std.mem.eql(u8, self.crc_type, "MPEG-2")) {
             return CrcType.mpeg2;
         }
-        if (std.mem.eql(u8, self.crc_type, "crc32")) {
-            return CrcType.crc32;
+        if (std.mem.eql(u8, self.crc_type, "JAMCRC")) {
+            return CrcType.jamcrc;
         }
         return ConfigError.InvalidCrcType;
     }
@@ -168,7 +168,7 @@ fn sendCommand(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, cmd: Co
 fn sendData(reader: *std.Io.File.Reader, writer: *std.Io.File.Writer, data: []const u8, crc_type: CrcType) ![]const u8 {
     const checksum = switch (crc_type) {
         CrcType.mpeg2 => std.hash.crc.@"CRC-32/MPEG-2".hash(data),
-        CrcType.crc32 => std.hash.crc.@"CRC-32/ISO-HDLC".hash(data),
+        CrcType.jamcrc => std.hash.crc.@"CRC-32/JAMCRC".hash(data),
     };
     var crc_buffer: [4]u8 = undefined;
     std.mem.writeInt(u32, &crc_buffer, checksum, .little);
@@ -231,11 +231,11 @@ pub fn main(init: std.process.Init) !void {
 
         var data: ?[]const u8 = null;
         if (c == .convert) {
-            if (args.len != 4) {
+            if (args.len != 5) {
                 std.debug.print("File name expected for convert command\n", .{});
                 return;
             }
-            data = try dir.readFileAlloc(io, args[3], allocator, .unlimited);
+            data = try dir.readFileAlloc(io, args[4], allocator, .unlimited);
             if (data.?.len & 4095 != 0) {
                 allocator.free(data.?);
                 std.debug.print("File size must be a multiple of 4096\n", .{});

@@ -1,5 +1,5 @@
 {
     "baud_rate": 500000,
     "read_timeout": 5,
-    "crc_type": "crc32"
+    "crc_type": "JAMCRC"
 }
