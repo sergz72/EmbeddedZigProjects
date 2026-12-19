@@ -4,11 +4,6 @@ pub fn build(b: *std.Build) void {
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
 
-    const zigimg_dependency = b.dependency("zigimg", .{
-        .target = target,
-        .optimize = optimize,
-    });
-
     const exe = b.addExecutable(.{
         .name = "image_sender",
         .root_module = b.createModule(.{
@@ -17,8 +12,6 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize
         }),
     });
-
-    exe.root_module.addImport("zigimg", zigimg_dependency.module("zigimg"));
 
     b.installArtifact(exe);
 

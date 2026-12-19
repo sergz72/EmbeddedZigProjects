@@ -27,7 +27,7 @@ const error_response: []const u8 = &.{'e'};
 const success_response: []const u8 = &.{'k'};
 
 var dma_buffer: []u16 = undefined;
-var image_buffer: [init_image.init_image.len+4]u8 align(2) = undefined;
+var image_buffer: [init_image.init_image.len+4]u8 align(4) = undefined;
 var image_buffer_idx: usize = undefined;
 var command_buffer: [4]u8 = undefined;
 var fill_image: bool = undefined;
