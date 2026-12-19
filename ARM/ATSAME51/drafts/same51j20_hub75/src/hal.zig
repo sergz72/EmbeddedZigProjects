@@ -13,10 +13,10 @@ const port = @import("port");
 const dsu = @import("dsu");
 const pac = @import("pac");
 
-const LED_RED_PIN = 10;
+const LED_RED_PIN = 11;
 const LED_RED_PIN_MASK = 1 << LED_RED_PIN;
 const LED_RED_PORT = 0;
-const LED_YELLOW_PIN = 11;
+const LED_YELLOW_PIN = 10;
 const LED_YELLOW_PIN_MASK = 1 << LED_YELLOW_PIN;
 const LED_YELLOW_PORT = 0;
 
@@ -139,19 +139,19 @@ pub fn wdtReset() void {
 }
 
 pub inline fn ledErrorOn() void {
-    port.ports[LED_RED_PORT].outset = LED_RED_PIN_MASK;
-}
-
-pub inline fn ledErrorOff() void {
     port.ports[LED_RED_PORT].outclr = LED_RED_PIN_MASK;
 }
 
+pub inline fn ledErrorOff() void {
+    port.ports[LED_RED_PORT].outset = LED_RED_PIN_MASK;
+}
+
 pub inline fn ledProcessingOn() void {
-    port.ports[LED_YELLOW_PORT].outset = LED_YELLOW_PIN_MASK;
+    port.ports[LED_YELLOW_PORT].outclr = LED_YELLOW_PIN_MASK;
 }
 
 pub inline fn ledProcessingOff() void {
-    port.ports[LED_YELLOW_PORT].outclr = LED_YELLOW_PIN_MASK;
+    port.ports[LED_YELLOW_PORT].outset = LED_YELLOW_PIN_MASK;
 }
 
 pub inline fn ledTimerToggle() void {

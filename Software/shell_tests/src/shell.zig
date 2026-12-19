@@ -224,8 +224,11 @@ pub const ShellSource = struct {
             } else {
                 self.history_view_offset = self.history.len - 1;
             }
+            if (self.history_view_offset == self.history_offset) break;
             if (try self.replaceCommand()) return;
         }
+        try self.clearTtyString();
+        self.command_idx = 0;
     }
 
     fn getNextCommand(self: *ShellSource) !void {
@@ -234,8 +237,11 @@ pub const ShellSource = struct {
             if (self.history_view_offset >= self.history.len) {
                 self.history_view_offset = 0;
             }
+            if (self.history_view_offset == self.history_offset) break;
             if (try self.replaceCommand()) return;
         }
+        try self.clearTtyString();
+        self.command_idx = 0;
     }
 };
 
