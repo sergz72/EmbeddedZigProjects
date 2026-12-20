@@ -1,0 +1,14 @@
+.{
+    .name = .gd32vw553_blink,
+    .version = "0.0.0",
+    .fingerprint =  0xe2fcd9aedc794b67, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.0-dev.2056+79a9897cd",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        // For example...
+        //"LICENSE",
+        //"README.md",
+    },
+}
