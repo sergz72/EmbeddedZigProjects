@@ -137,9 +137,9 @@ fn runCommand() void {
             hub75Convert(last_image, &hub75_config);
         },
         .set_initial_image => {
-            hub75Convert(&init_image.init_image, &init_image.hub75_config);
+            hub75_config.brightness = command_buffer[1];
+            hub75Convert(&init_image.init_image, &hub75_config);
             last_image = &init_image.init_image;
-            hub75_config = init_image.hub75_config;
         }
     }
 }
