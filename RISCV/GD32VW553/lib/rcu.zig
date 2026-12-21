@@ -5,7 +5,7 @@ pub const RcuCtl = bitpack struct(u32) {
     irc16mstb: bool = true,
     irc16mrfon: bool = false,
     irc16madj: u5 = 16,
-    irc16mcalib: u8 = 0,
+    irc16mcalib: u8,
     hxtalen: bool = false,
     hxtalstb: bool = false,
     hxtalbps: bool = false,
@@ -26,18 +26,69 @@ pub const RcuPll = bitpack struct(u32) {
     reserved1: u16 = 0,
 };
 
+pub const RcuCfg0Scs = enum(u2) {
+    irc16m = 0,
+    hxtal = 1,
+    plldig = 2,
+    no_clock = 3
+};
+
+pub const RcuCfg0AhbPsc = enum(u4) {
+    off = 0,
+    div2 = 8,
+    div4 = 9,
+    div8 = 10,
+    div16 = 11,
+    div64 = 12,
+    div128 = 13,
+    div256 = 14,
+    div512 = 15
+};
+
+pub const RcuCfg0ApbPsc = enum(u3) {
+    off = 0,
+    div2 = 4,
+    div4 = 5,
+    div8 = 6,
+    div16 = 7
+};
+
+pub const RcuCfg0Ckout0 = enum(u3) {
+    irc16m = 0,
+    lxtal = 1,
+    hxtal = 2,
+    plldig = 3,
+    irc32k = 4,
+    sysclk = 5
+};
+
+pub const RcuCfg0Ckout1 = enum(u2) {
+    sysclk = 0,
+    irc16m = 1,
+    hxtal = 2,
+    plldig = 3
+};
+
+pub const RcuCfg0CkoutDiv = enum(u3) {
+    off = 0,
+    div2 = 4,
+    div3 = 5,
+    div4 = 6,
+    div5 = 7
+};
+
 pub const RcuCfg0 = bitpack struct(u32) {
-    scs: u2 = 0,
-    scss: u2 = 0,
-    ahbpsc: u4 = 0,
+    scs: RcuCfg0Scs = .irc16m,
+    scss: RcuCfg0Scs = .irc16m,
+    ahbpsc: RcuCfg0AhbPsc = .off,
     reserved0: u2 = 0,
-    apb1psc: u3 = 0,
-    apb2psc: u3 = 0,
+    apb1psc: RcuCfg0ApbPsc = .off,
+    apb2psc: RcuCfg0ApbPsc = .off,
     rtcdiv: u5 = 0,
-    ckout0sel: u3 = 0,
-    ckout0div: u3 = 0,
-    ckout1div: u3 = 0,
-    ckout1sel: u2 = 0,
+    ckout0sel: RcuCfg0Ckout0 = .irc16m,
+    ckout0div: RcuCfg0CkoutDiv = .off,
+    ckout1div: RcuCfg0CkoutDiv = .off,
+    ckout1sel: RcuCfg0Ckout1 = .sysclk,
 };
 
 pub const RcuInt = bitpack struct(u32) {
@@ -134,11 +185,11 @@ pub const RcuAhb1en = bitpack struct(u32) {
     paen: bool = false,
     pben: bool = false,
     pcen: bool = false,
-    reserved0: u9 = 240,
+    reserved0: u9 = 0,
     crcen: bool = false,
     wifien: bool = false,
     wifirunen: bool = false,
-    reserved1: u1 = 1,
+    reserved1: u1 = 0,
     sram0en: bool = true,
     sram1en: bool = true,
     sram2en: bool = true,
@@ -202,9 +253,16 @@ pub const RcuApb2en = bitpack struct(u32) {
 };
 
 pub const RcuAhb1spen = bitpack struct(u32) {
-    reserved0: u15 = 1,
+    reserved0: u15 = 0,
     fmcspen: bool = true,
     reserved1: u16 = 0,
+};
+
+pub const RcuBdctlRtcSrc = enum(u2) {
+    no_clock = 0,
+    lxtal = 1,
+    irc32k = 2,
+    hxtal_rtcdiv = 3
 };
 
 pub const RcuBdctl = bitpack struct(u32) {
@@ -213,7 +271,7 @@ pub const RcuBdctl = bitpack struct(u32) {
     lxtalbps: bool = false,
     lxtaldri: u2 = 3,
     reserved0: u3 = 0,
-    rtcsrc: u2 = 0,
+    rtcsrc: RcuBdctlRtcSrc = .no_clock,
     reserved1: u5 = 0,
     rtcen: bool = false,
     bkprst: bool = false,
@@ -223,9 +281,9 @@ pub const RcuBdctl = bitpack struct(u32) {
 pub const RcuRstsck = bitpack struct(u32) {
     irc32ken: bool = false,
     irc32kstb: bool = false,
-    reserved0: u22 = 12,
+    reserved0: u22 = 0,
     rstfc: bool = false,
-    reserved1: u1 = 1,
+    reserved1: u1 = 0,
     eprstf: bool = true,
     porrstf: bool = true,
     swrstf: bool = false,
@@ -238,6 +296,19 @@ pub const RcuPlldigcfg0 = bitpack struct(u32) {
     reserved0: u24 = 0,
     plldigosel: u2 = 3,
     plldigfsysdiv: u6 = 2,
+};
+
+pub const RccCfg1I2c0Sel = enum(u2) {
+    ck_apb1 = 0,
+    ck_sys = 1,
+    ck_irc16m = 2,
+};
+
+pub const RccCfg1Usart0Sel = enum(u2) {
+    ck_apb1 = 0,
+    ck_sys = 1,
+    ck_lxtal = 2,
+    ck_irc16m = 3,
 };
 
 pub const RcuCfg1 = bitpack struct(u32) {
@@ -255,9 +326,9 @@ pub const RcuCfg1 = bitpack struct(u32) {
     reserved1: u2 = 0,
     timersel: bool = false,
     reserved2: u1 = 0,
-    i2c0sel: u2 = 0,
+    i2c0sel: RccCfg1I2c0Sel = .ck_apb1,
     reserved3: u2 = 0,
-    usart0sel: u2 = 0,
+    usart0sel: RccCfg1Usart0Sel = .ck_apb1,
 };
 
 pub const RcuAddctl = bitpack struct(u32) {

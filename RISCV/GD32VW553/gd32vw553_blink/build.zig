@@ -45,10 +45,27 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const rcu = b.addModule("rcu", .{
+        .root_source_file = b.path("../lib/rcu.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const csrs = b.addModule("csrs", .{
         .root_source_file = b.path("../lib/csrs.zig"),
         .target = target,
         .optimize = optimize
+    });
+
+    const cpu_timer = b.addModule("cpu_timer", .{
+        .root_source_file = b.path("../lib/cpu_timer.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "eclic", .module = eclic },
+            .{ .name = "cpu", .module = cpu },
+        },
     });
 
     const riscv_exe = b.addExecutable(.{
@@ -62,8 +79,9 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "gpio", .module = gpio },
                 .{ .name = "handlers", .module = handlers },
                 .{ .name = "eclic", .module = eclic },
-                .{ .name = "interrupts", .module = interrupts },
+                .{ .name = "rcu", .module = rcu },
                 .{ .name = "csrs", .module = csrs },
+                .{ .name = "cpu_timer", .module = cpu_timer },
             },
         }),
     });

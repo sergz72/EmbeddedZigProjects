@@ -2,38 +2,43 @@ const cpu = @import("cpu");
 const gpio = @import("gpio");
 const handlers = @import("handlers");
 const eclic = @import("eclic");
-const interrupts = @import("interrupts");
 const csrs = @import("csrs");
+const rcu = @import("rcu");
+const cpu_timer = @import("cpu_timer");
 
-const LED_PIN = 2;
+const LED_PIN = 13;
 const LED_PIN_MASK = 1 << LED_PIN;
-const LED_PORT = gpio.gpiob;
+const LED_PORT = gpio.gpioc;
+const LED_INIT: gpio.GpioInit = .{
+    .mode = .output
+};
 
 comptime {
     // Forces Zig to analyze and keep exported symbols/declarations
     _ = handlers; 
 }
 
-export fn eclic_mtip_handler() callconv(.c) void {
-    eclic.clearPendingIrq(interrupts.Interrupt.CLIC_INT_TMR);
+fn ledInit() void {
+    rcu.rcu.ahb1en = rcu.RcuAhb1en{.pcen = true};
+    LED_PORT.init(LED_PIN_MASK, LED_INIT);
 }
 
 export fn SystemInit() callconv(.c) void {
     csrs.enableICache();
     eclic.init();
     csrs.disableAllCounters();
+    ledInit();
+    cpu_timer.delayInit();
 }
 
-fn ledOn() void {
-    //LED_PORT.bshr = LED_PIN_MASK;
+fn ledToggle() void {
+    LED_PORT.toggle(LED_PIN_MASK);
 }
 
-fn ledOff() void {
-    //LED_PORT.bcr = LED_PIN_MASK;
-}
 
 export fn main() callconv(.c) noreturn {
     while (true) {
-        asm volatile ("wfi");
+        cpu_timer.delayUs(1000000);
+        ledToggle();
     }
 }

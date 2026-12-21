@@ -79,8 +79,4 @@ pub const Interrupt = enum(u8) {
     EFUSE                  = 113,    // EFUSE global interrupt 
     QSPI                   = 114,    // QSPI global interrupt 
     PKCAU                  = 115,    // PKCAU global interrupt 
-
-    pub fn toU8(self: Interrupt) u8 {
-        return @intFromEnum(self);
-    }
 };

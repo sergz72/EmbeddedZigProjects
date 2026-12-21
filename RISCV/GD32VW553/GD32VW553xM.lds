@@ -173,7 +173,7 @@ SECTIONS
 
   PROVIDE( _fbss = . );
   PROVIDE( __bss_start = . );
-  .bss            :
+  .bss           (NOLOAD) :
   {
     *(.sbss*)
     *(.gnu.linkonce.sb.*)
@@ -187,7 +187,7 @@ SECTIONS
   PROVIDE( _end = . );
   PROVIDE( end = . );
 
-  .stack ORIGIN(ram) + LENGTH(ram) - __stack_size :
+  .stack ORIGIN(ram) + LENGTH(ram) - __stack_size (NOLOAD) :
   {
     PROVIDE( _heap_end = . ); 
     . += __stack_size;  
