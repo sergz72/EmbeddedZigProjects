@@ -1,3 +1,5 @@
+const rcu = @import("rcu");
+
 const TRNG_BASE = 0x4C060800;
 
 pub const TrngCtl = bitpack struct(u32) {
@@ -22,6 +24,34 @@ pub const Trng = extern struct {
     stat: TrngStat,
     data: u32,
 };
+
+pub fn init() void {
+    rcu.rcu.ahb2en.trngen = true;
+    trng.ctl.trngen = true;
+}
+
+pub fn generate(result: []u32) bool {
+    for (result) |*value| {
+        while (true) {
+            while (!trng.stat.drdy) {
+                if (trng.stat.cecs)
+                    return false;
+                if (trng.stat.secs) {
+                    trng.ctl.trngen = false;
+                    trng.ctl.trngen = true;
+                }
+            }
+            if (trng.stat.cecs)
+                return false;
+            if (!trng.stat.secs)
+                break;
+            trng.ctl.trngen = false;
+            trng.ctl.trngen = true;
+        }
+        value.* = trng.data;
+    }
+    return true;
+}
 
 pub const trng: *volatile Trng = @ptrFromInt(TRNG_BASE);
 

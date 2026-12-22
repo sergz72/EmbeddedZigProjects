@@ -183,6 +183,14 @@ pub const Pmu = extern struct {
     intc: PmuIntc,
 };
 
+pub fn unlockBackupDomain() void {
+    pmu.ctl0.bkpwen = true;
+}
+
+pub fn lockBackupDomain() void {
+    pmu.ctl0.bkpwen = false;
+}
+
 pub const pmu: *volatile Pmu = @ptrFromInt(PMU_BASE);
 
 test "sizeof test" {

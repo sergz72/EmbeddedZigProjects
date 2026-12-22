@@ -245,16 +245,16 @@ fn waitSync(timeout: usize) RtcError!void {
     return InternalRtcError.Timeout;
 }
 
-pub fn init(drv: rcu.RcuLseDrv) RtcError!void {
+pub fn init(drv: u2) RtcError!void {
     if (rcu.rcu.bdcr.rtcen) {
         return;
     }
     pmu.unlockBackupDomain();
     defer pmu.lockBackupDomain();
     rcu.backupDomainReset();
-    rcu.lseOn(drv);
-    rcu.rcu.bdcr.rtcsel = .lse;
-    rcu.rcu.bdcr.rtcen = true;
+    rcu.enableLxtal(drv);
+    rcu.bdctl.rtcsrc = .lxtal;
+    rcu.bdctl.rtcen = true;
 }
 
 pub fn setTime(data: *generic_rtc.RtcData, timeout: usize) RtcError!void {

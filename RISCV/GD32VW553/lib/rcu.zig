@@ -390,6 +390,28 @@ pub fn enableIrc32k() void {
     }
 }
 
+pub fn enableLxtal(dri: u2) void {
+    rcu.bdctl.lxtaldri = dri;
+    rcu.bdctl.lxtalen = true;
+    while (!rcu.bdctl.lxtalstb) {
+        asm volatile("nop");
+    }
+}
+
+pub fn enableHxtal() void {
+    rcu.ctl.hxtalen = true;
+    while (!rcu.ctl.hxtalstb) {
+        asm volatile("nop");
+    }
+}
+
+pub fn clockSwitch(sw: RcuCfg0Scs) void {
+    rcu.cfg0.scs = sw;
+    while (rcu.cfg0.scss != sw) {
+        asm volatile ("nop");
+    }
+}
+
 pub fn getResetCause() []const u8 {
     const rstsck = rcu.rstsck;
     rcu.rstsck.rstfc = true; // Clear reset flags after reading
@@ -400,6 +422,11 @@ pub fn getResetCause() []const u8 {
     if (rstsck.wwdgtrstf) return "WWDG Reset";
     if (rstsck.lprstf) return "Low Power Reset";
     return "Unknown Reset Cause";
+}
+
+pub fn backupDomainReset() void {
+    rcu.bdctl.bkprst = true;
+    rcu.bdctl.bkprst = false;
 }
 
 pub const rcu: *volatile Rcu = @ptrFromInt(RCU_BASE);

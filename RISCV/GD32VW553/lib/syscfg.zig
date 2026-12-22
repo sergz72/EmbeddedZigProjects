@@ -1,8 +1,15 @@
 const SYSCFG_BASE = 0x40013800;
 
+pub const SyscfgBootMode = enum(u2) {
+    main_flash = 0,
+    system_memory = 1,
+    main_flash2 = 2,
+    sram = 3,
+};
+
 pub const SyscfgCfg0 = bitpack struct(u32) {
-    boot_mode: u2 = 0,
-    reserved0: u30 = 0,
+    boot_mode: SyscfgBootMode,
+    reserved0: u30,
 };
 
 pub const SyscfgExtiss0 = bitpack struct(u32) {
