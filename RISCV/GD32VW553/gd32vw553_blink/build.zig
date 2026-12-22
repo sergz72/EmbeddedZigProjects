@@ -57,6 +57,18 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const usart = b.addModule("usart", .{
+        .root_source_file = b.path("../lib/usart.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const timer = b.addModule("timer", .{
+        .root_source_file = b.path("../lib/timer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const cpu_timer = b.addModule("cpu_timer", .{
         .root_source_file = b.path("../lib/cpu_timer.zig"),
         .target = target,
@@ -68,6 +80,22 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const board = b.addModule("board", .{
+        .root_source_file = b.path("../lib/board_aliexpress.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "handlers", .module = handlers },
+            .{ .name = "eclic", .module = eclic },
+            .{ .name = "csrs", .module = csrs },
+            .{ .name = "rcu", .module = rcu },
+            .{ .name = "usart", .module = usart },
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "interrupts", .module = interrupts },
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "gd32vw553_blink.elf",
         .root_module = b.createModule(.{
@@ -75,13 +103,13 @@ pub fn build(b: *std.Build) !void {
             .target = target,
             .optimize = optimize,
             .imports = &.{
-                .{ .name = "cpu", .module = cpu },
-                .{ .name = "gpio", .module = gpio },
-                .{ .name = "handlers", .module = handlers },
-                .{ .name = "eclic", .module = eclic },
-                .{ .name = "rcu", .module = rcu },
-                .{ .name = "csrs", .module = csrs },
                 .{ .name = "cpu_timer", .module = cpu_timer },
+                .{ .name = "board", .module = board },
+                .{ .name = "timer", .module = timer },
+                .{ .name = "cpu", .module = cpu },
+                .{ .name = "eclic", .module = eclic },
+                .{ .name = "interrupts", .module = interrupts },
+                .{ .name = "rcu", .module = rcu },
             },
         }),
     });

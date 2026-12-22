@@ -1,44 +1,54 @@
-const cpu = @import("cpu");
-const gpio = @import("gpio");
-const handlers = @import("handlers");
-const eclic = @import("eclic");
-const csrs = @import("csrs");
-const rcu = @import("rcu");
 const cpu_timer = @import("cpu_timer");
+const board = @import("board");
+const timer = @import("timer");
+const cpu = @import("cpu");
+const eclic = @import("eclic");
+const interrupts = @import("interrupts");
+const rcu = @import("rcu");
 
-const LED_PIN = 13;
-const LED_PIN_MASK = 1 << LED_PIN;
-const LED_PORT = gpio.gpioc;
-const LED_INIT: gpio.GpioInit = .{
-    .mode = .output
-};
+const TIMER_INSTANCE = timer.bctm5;
 
-comptime {
-    // Forces Zig to analyze and keep exported symbols/declarations
-    _ = handlers; 
+var timer_interrupt: bool = undefined;
+
+fn usart_callback(c: u8) void {
+    board.USART_INSTANCE.tdata = c;
 }
 
-fn ledInit() void {
-    rcu.rcu.ahb1en = rcu.RcuAhb1en{.pcen = true};
-    LED_PORT.init(LED_PIN_MASK, LED_INIT);
+fn initTimer() void {
+    rcu.rcu.apb1en.timer5en = true;
+    TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
+    TIMER_INSTANCE.car = 10000 - 1; //1 second interval
+    TIMER_INSTANCE.dmainten = .{.upie = true};
+    eclic.enableIrq(interrupts.Interrupt.TIMER5);
+    timer_interrupt = false;
 }
 
 export fn SystemInit() callconv(.c) void {
-    csrs.enableICache();
-    eclic.init();
-    csrs.disableAllCounters();
-    ledInit();
+    board.init();
+    board.initUsart(115200, &usart_callback);
     cpu_timer.delayInit();
+    initTimer();
 }
 
-fn ledToggle() void {
-    LED_PORT.toggle(LED_PIN_MASK);
+inline fn startTimer() void {
+    TIMER_INSTANCE.ctl0 = .{.cen = true, .arse = true};
 }
-
 
 export fn main() callconv(.c) noreturn {
+    startTimer();
     while (true) {
-        cpu_timer.delayUs(1000000);
-        ledToggle();
+        asm volatile("wfi");
+        if (timer_interrupt) {
+            timer_interrupt = false;
+            board.ledToggle();
+        }
+    }
+}
+
+export fn TIMER5_IRQHandler() callconv(.c) void {
+    if (TIMER_INSTANCE.intf.upif) {
+        timer_interrupt = true;
+        // clear interrupt flag
+        TIMER_INSTANCE.intf = timer.TimerIntf{};
     }
 }

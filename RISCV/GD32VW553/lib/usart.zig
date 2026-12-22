@@ -72,12 +72,6 @@ pub const UsartCtl2 = bitpack struct(u32) {
     reserved1: u9 = 0,
 };
 
-pub const UsartBaud = bitpack struct(u32) {
-    brr_fra: u4 = 0,
-    brr_int: u12 = 0,
-    reserved0: u16 = 0,
-};
-
 pub const UsartGp = bitpack struct(u32) {
     psc: u8 = 0,
     guat: u8 = 0,
@@ -167,7 +161,7 @@ pub const Usart = extern struct {
     ctl0: UsartCtl0,
     ctl1: UsartCtl1,
     ctl2: UsartCtl2,
-    baud: UsartBaud,
+    baud: u32,
     gp: UsartGp,
     rt: UsartRt,
     cmd: UsartCmd,
@@ -175,10 +169,22 @@ pub const Usart = extern struct {
     intc: UsartIntc,
     rdata: u32,
     tdata: u32,
-    reserved0: [37]u8,
+    reserved0: [37]u32,
     chc: UsartChc,
     reserved1: [3]u32,
     rfcs: UsartRfcs,
+
+    pub fn init(self: *volatile Usart, baud_rate: u32, apbclock: u32) void {
+        self.baud = apbclock / baud_rate;
+        self.ctl0 = UsartCtl0{.ten = true, .ren = true, .uen = true, .rbneie = true};
+    }
+
+    pub fn write(self: *volatile Usart, byte: u8) void {
+        while (!self.stat.tbe) {
+            asm volatile ("nop");
+        }
+        self.tdata = byte;
+    }
 };
 
 pub const usart0: *volatile Usart = @ptrFromInt(USART0_BASE);
@@ -187,5 +193,5 @@ pub const uart2: *volatile Usart = @ptrFromInt(UART2_BASE);
 
 test "sizeof test" {
     const std = @import("std");
-    try std.testing.expectEqual(0x400, @sizeOf(Usart));
+    try std.testing.expectEqual(0xD4, @sizeOf(Usart));
 }

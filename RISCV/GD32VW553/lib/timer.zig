@@ -215,12 +215,12 @@ pub const Timer = extern struct {
     cfg: TimerCfg,
 };
 
-pub const timer0: *volatile Timer = @ptrFromInt(TIMER0_BASE);
-pub const timer1: *volatile Timer = @ptrFromInt(TIMER1_BASE);
-pub const timer2: *volatile Timer = @ptrFromInt(TIMER2_BASE);
-pub const timer5: *volatile Timer = @ptrFromInt(TIMER5_BASE);
-pub const timer15: *volatile Timer = @ptrFromInt(TIMER15_BASE);
-pub const timer16: *volatile Timer = @ptrFromInt(TIMER16_BASE);
+pub const adtm0: *volatile Timer = @ptrFromInt(TIMER0_BASE);
+pub const gtl0_1: *volatile Timer = @ptrFromInt(TIMER1_BASE);
+pub const gtl0_2: *volatile Timer = @ptrFromInt(TIMER2_BASE);
+pub const bctm5: *volatile Timer = @ptrFromInt(TIMER5_BASE);
+pub const gtl4_15: *volatile Timer = @ptrFromInt(TIMER15_BASE);
+pub const gtl4_16: *volatile Timer = @ptrFromInt(TIMER16_BASE);
 
 test "sizeof test" {
     const std = @import("std");

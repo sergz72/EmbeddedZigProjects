@@ -1,3 +1,5 @@
+const builtin = @import("builtin");
+//const interrupts = @import("interrupts.zig");
 const interrupts = @import("interrupts");
 
 const ECLIC_BASE = 0xD2000000;
@@ -81,14 +83,16 @@ pub inline fn setPriorityGroup(nlbits: u4) void {
 pub fn setLevelAndPriority(interrupt: interrupts.Interrupt, level: u8, priority: u8) void {
     @setRuntimeSafety(false);
     const level_bits = eclic.cfg.nlbits;
-    if (level_bits > 7) return;
-    const max_level = (@as(u8, 1) << level_bits) - 1;
+    if (level_bits > 7) @trap();
+    const max_level = (@as(u8, 1) << @truncate(level_bits)) - 1;
     const priority_bits = eclic.info.clicintctlbits - level_bits;
-    if (priority_bits > 7) return;
-    const max_priority = (@as(u8, 1) << priority_bits) - 1;
+    if (priority_bits > 7) @trap();
+    const pb: u3 = @truncate(priority_bits);
+    const shift_bits: u3 = @truncate(8 - eclic.info.clicintctlbits);
+    const max_priority = (@as(u8, 1) << pb) - 1;
     const l = if (level > max_level) max_level else level;
     const p = if (priority > max_priority) max_priority else priority;
-    eclic.int[@backingInt(interrupt)].intctl = (l << priority_bits) | p;
+    eclic.int[@backingInt(interrupt)].intctl = ((l << pb) | p) << shift_bits;
 }
 
 pub fn irqEnable(interrupt: interrupts.Interrupt, level: u8, priority: u8) void {
@@ -114,9 +118,22 @@ pub fn init() void {
     globalInterruptEnable();
 }
 
+var e: Eclic = undefined;
+//pub const eclic: *volatile Eclic = &e;
 pub const eclic: *volatile Eclic = @ptrFromInt(ECLIC_BASE);
 
 test "sizeof test" {
     const std = @import("std");
     try std.testing.expectEqual(4560, @sizeOf(Eclic));
+}
+
+test "setLevelAndPriority" {
+    const std = @import("std");
+    @memset(std.mem.asBytes(&e), 0);
+    setPriorityGroup(4);
+    e.info = EclicInfo{ .clicintctlbits = 6, .num_interrupt = 116, .version = 1, .reserved0 = 0 };
+    const interrupt = interrupts.Interrupt.USART0;
+    setLevelAndPriority(interrupt, 5, 2);
+    const intctl = eclic.int[@backingInt(interrupt)].intctl;
+    try std.testing.expectEqual(0b01011000, intctl);
 }
