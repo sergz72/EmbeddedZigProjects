@@ -1,4 +1,13 @@
+const std = @import("std");
+
 const FMC_BASE = 0x40022000;
+
+const FLASH_UNLOCK_KEY1 = 0x45670123;
+const FLASH_UNLOCK_KEY2 = 0xCDEF89AB;
+
+const ERASE_TIMEOUT = 0x40000000; // internal flash erase operation timeout
+const PROGRAMMING_TIMEOUT = 0x00100000; // internal flash program operation timeout
+const OPERATION_TIMEOUT = 0x10000000; // flash common operation timeout
 
 pub const FmcStat = bitpack struct(u32) {
     busy: bool = false,
@@ -77,6 +86,14 @@ pub const FmcRft1 = bitpack struct(u32) {
     reserved0: u24 = 0,
 };
 
+pub const FmcError = error {
+    Timeout,
+    ProgramError,
+    ProgramAlignmentError,
+    ProtectionError,
+    InvalidAddress
+};
+
 pub const Fmc = extern struct {
     reserved0: u32,
     key: u32,
@@ -106,6 +123,80 @@ pub const Fmc = extern struct {
     reserved5: [60]u32,
     wft: [16]u32,
 };
+
+pub fn flashUnlock() void {
+    fmc.key = FLASH_UNLOCK_KEY1;
+    fmc.key = FLASH_UNLOCK_KEY2;
+}
+
+pub fn flashLock() void {
+    fmc.ctl.lk = true;
+}
+
+pub fn wait(timeout: usize) FmcError!void {
+    for (0..timeout) |_| {
+        const sts = fmc.stat;
+        if (sts.pgerr) {
+            return FmcError.ProgramError;
+        }
+        if (sts.pgaerr) {
+            return FmcError.ProgramAlignmentError;
+        }
+        if (sts.wperr) {
+            return FmcError.ProtectionError;
+        }
+        if (!sts.busy) {
+            return;
+        }
+    }
+    return FmcError.Timeout;
+}
+
+pub fn pageErase(address: usize) FmcError!void {
+    fmc.ctl.per = true;
+    fmc.addr = address;
+    fmc.ctl.start = true;
+    defer fmc.ctl.per = false;
+    try wait(ERASE_TIMEOUT);
+}
+
+pub fn wordProgram(address: usize, data: u32) FmcError!void {
+    if (address & 3 != 0) {
+        return FmcError.InvalidAddress;
+    }
+    fmc.ctl.pg = true;
+    const p: *u32 = @ptrFromInt(address);
+    p.* = data;
+    defer fmc.ctl.pg = false;
+    try wait(PROGRAMMING_TIMEOUT);
+}
+
+pub fn write32(address: usize, data: []u32) FmcError!void {
+    var a = address;
+    for (data) |word| {
+        try wordProgram(a, word);
+        a += 4;
+    }
+}
+
+pub fn write(address: usize, data: []const u8) FmcError!void {
+    var a = address;
+    var l = data.len;
+    var idx: usize = 0;
+    while (l >= 4) {
+        const word = std.mem.readInt(u32, data[idx..][0..4], .little);
+        try wordProgram(a, word);
+        a += 4;
+        idx += 4;
+        l -= 4;
+    }
+    if (l != 0) {
+        var v: [4]u8 = .{0xFF, 0xFF, 0xFF, 0xFF};
+        @memcpy(v[0..l], data[idx..]);
+        const d = std.mem.readInt(u32, &v, .little);
+        try wordProgram(a, d);
+    }
+}
 
 pub const fmc: *volatile Fmc = @ptrFromInt(FMC_BASE);
 

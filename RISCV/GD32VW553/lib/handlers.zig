@@ -1,7 +1,8 @@
 const MAX_SYSTEM_EXCEPTION_NUM = 12;
-const ExceptionHandler = *const fn(mcause: usize, sp: usize) void;
 
-var exception_handlers = [MAX_SYSTEM_EXCEPTION_NUM]ExceptionHandler{
+pub const ExceptionHandler = *const fn(mcause: usize, sp: usize) void;
+
+pub var exception_handlers = [MAX_SYSTEM_EXCEPTION_NUM]ExceptionHandler{
     defaultExceptionHandler,
     defaultExceptionHandler,
     defaultExceptionHandler,
@@ -15,7 +16,7 @@ var exception_handlers = [MAX_SYSTEM_EXCEPTION_NUM]ExceptionHandler{
     defaultExceptionHandler,
     defaultExceptionHandler
 };
-var nmi_handler: ExceptionHandler = defaultExceptionHandler;
+pub var nmi_handler: ExceptionHandler = defaultExceptionHandler;
 
 fn defaultExceptionHandler(mcause: usize, sp: usize) void {
     _ = mcause;

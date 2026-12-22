@@ -9,6 +9,16 @@ pub const Exti = extern struct {
     pd: u32,
 };
 
+pub fn interruptEnable(line: u5, rising_edge: bool, falling_edge: bool) void {
+    exti.inten |= (1 << line);
+    if (rising_edge) {
+        exti.rten |= (1 << line);
+    }
+    if (falling_edge) {
+        exti.ften |= (1 << line);
+    }
+}
+
 pub const exti: *volatile Exti = @ptrFromInt(EXTI_BASE);
 
 test "sizeof test" {

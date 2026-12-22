@@ -1,5 +1,17 @@
+const cpu = @import("cpu");
+
 const I2C0_BASE = 0x40005400;
 const I2C1_BASE = 0x40005800;
+
+pub const I2cError = error {
+    TimeoutWaitNotBusy,
+    TimeoutWaitMasterModeSelect,
+    TimeoutWaitMasterTransmitterModeSelected,
+    TimeoutWaitMasterReceiverModeSelected,
+    TimeoutWaitTxe,
+    TimeoutWaitRxne,
+    TimeoutWaitMasterByteTransitted
+};
 
 pub const I2cCtl0 = bitpack struct(u32) {
     i2cen: bool = false,
@@ -133,6 +145,167 @@ pub const I2c = extern struct {
     tdata: u32,
     reserved0: [25]u32,
     ctl2: I2cCtl2,
+
+    pub fn initMaster(self: *volatile I2c, speed: usize) void {
+        self.ctl0 = .{};
+        var freq = cpu.cpu.apb1_frequency / 1000000;
+        if (freq < 2) {
+            freq = 2;
+        } else if (freq > 72) {
+            freq = 72;
+        }
+        self.ctl1 = .{.i2cclk = @truncate(freq)};
+        if (speed <= 100000) {
+            self.rt = .{.risetime = @truncate(freq+1)};
+            var ccr = cpu.cpu.apb1_frequency / (speed << 1);
+            if (ccr < 4)
+                ccr = 4;
+            self.ckcfg = .{.clkc = @truncate(ccr)};
+        } else {
+            var ccr = cpu.cpu.apb1_frequency / (speed * 3);
+            if (ccr == 0)
+                ccr = 1;
+            self.rt = .{.risetime = @truncate(freq * 3 / 10 + 1)};
+            self.ckcfg = .{.clkc = @truncate(ccr), .fast = true};
+        }
+        self.ctl0 = .{.i2cen = true};
+    }
+
+    fn checkNotBusy(self: *volatile I2c) bool {
+        return !self.stat1.i2cbsy;
+    }
+
+    fn checkTxe(self: *volatile I2c) bool {
+        return self.stat0.tbe;
+    }
+
+    fn checkRxne(self: *volatile I2c) bool {
+        return self.stat0.rbne;
+    }
+
+    fn checkMasterModeSelect(self: *volatile I2c) bool {
+        const s1 = self.stat0;
+        const s2 = self.stat1;
+        return s1.sbsend and s2.i2cbsy and s2.master;
+    }
+
+    fn checkMasterTransmitterModeSelected(self: *volatile I2c) bool {
+        const s1 = self.stat0;
+        const s2 = self.stat1;
+        return s1.addsend and s1.tbe and s2.i2cbsy and s2.master and s2.tr;
+    }
+
+    fn checkMasterReceiverModeSelected(self: *volatile I2c) bool {
+        const s1 = self.stat0;
+        const s2 = self.stat1;
+        return s1.addsend and s2.i2cbsy and s2.master;
+    }
+
+    fn checkMasterByteTransmitted(self: *volatile I2c) bool {
+        const s1 = self.stat0;
+        const s2 = self.stat1;
+        return s1.btc and s1.tbe and s2.i2cbsy and s2.master and s2.tr;
+    }
+
+    fn waitEvent(self: *volatile I2c, event_fn: *const fn(*volatile I2c) bool, timeout: usize) bool {
+        var t = timeout;
+        while (t != 0) {
+            if (event_fn(self))
+                break;
+            t -= 1;
+        }
+        return t != 0;
+    }
+
+    fn waitEventOrStop(self: *volatile I2c, event_fn: *const fn(*volatile I2c) bool, timeout: usize) bool {
+        var t = timeout;
+        while (t != 0) {
+            if (event_fn(self))
+                break;
+            t -= 1;
+        }
+        if (t == 0) {
+            self.ctl0.stop = true;
+        }
+        return t != 0;
+    }
+
+    fn sendAddress(self: *volatile I2c, address: u10, timeout: usize, transmitter_mode: bool, check_not_busy: bool) I2cError!void {
+        if (check_not_busy) {
+            // wait until bus is free
+            if (!self.waitEvent(checkNotBusy, timeout))
+                return I2cError.TimeoutWaitNotBusy;
+        }
+
+        // generating start
+        self.ctl0.start = true;
+
+
+        if (!self.waitEvent(checkMasterModeSelect, timeout))
+            return I2cError.TimeoutWaitMasterModeSelect;
+
+        // sending address
+        var addr = address << 1;
+        if (!transmitter_mode)
+            addr |= 1;
+        self.data = addr;
+
+        // waiting until transmitter/receiver flag is set
+        if (transmitter_mode) {
+            if (!self.waitEventOrStop(checkMasterTransmitterModeSelected, timeout))
+                return I2cError.TimeoutWaitMasterTransmitterModeSelected;
+        } else {
+            if (!self.waitEventOrStop(checkMasterReceiverModeSelected, timeout))
+                return I2cError.TimeoutWaitMasterReceiverModeSelected;
+        }
+    }
+
+    fn sendData(self: *volatile I2c, data: []const u8, timeout: usize) I2cError!void {
+        for (data) |d| {
+            if (!self.waitEventOrStop(checkTxe, timeout))
+                return I2cError.TimeoutWaitTxe;
+            self.data = d;
+            if (!self.waitEventOrStop(checkMasterByteTransmitted, timeout))
+                return I2cError.TimeoutWaitMasterByteTransitted;
+        }
+    }
+
+    fn receiveData(self: *volatile I2c, data: []u8, timeout: usize) I2cError!void {
+        for (0..data.len) |idx| {
+            if (idx == data.len - 1)
+                self.ctl0.acken = false;
+            if (!self.waitEventOrStop(checkRxne, timeout))
+                return I2cError.TimeoutWaitRxne;
+            data[idx] = @truncate(self.data);
+        }
+    }
+
+    pub fn write(self: *volatile I2c, address: u10, data: []const u8, timeout: usize) I2cError!void {
+        try self.sendAddress(address, timeout, true, true);
+        try self.sendData(data, timeout);
+        self.ctl0.stop = true;
+    }
+
+    pub fn transfer(self: *volatile I2c, address: u10, wdata: []const u8, rdata: []u8, timeout: usize) I2cError!void {
+        self.ctl0.acken = true;
+        try self.sendAddress(address, timeout, true, true);
+        try self.sendData(wdata, timeout);
+        try self.sendAddress(address, timeout, false, false);
+        try self.receiveData(rdata, timeout);
+        self.ctl0.stop = true;
+    }
+
+    pub fn scan(self: *volatile I2c, address: u10, timeout: usize) I2cError!void {
+        try self.sendAddress(address, timeout, true, true);
+        self.ctl0.stop = true;
+    }
+
+    pub fn read(self: *volatile I2c, address: u10, data: []u8, timeout: usize) I2cError!void {
+        self.ctl0.acken = true;
+        try self.sendAddress(address, timeout, false, true);
+        try self.receiveData(data, timeout);
+        self.ctl0.stop = true;
+    }
 };
 
 pub const i2c0: *volatile I2c = @ptrFromInt(I2C0_BASE);

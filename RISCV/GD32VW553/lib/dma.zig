@@ -1,119 +1,49 @@
 const DMA_BASE = 0x40026000;
 
-pub const DmaIntf0 = bitpack struct(u32) {
-    feeif0: bool,
-    reserved0: u1,
-    sdeif0: bool,
-    taeif0: bool,
-    htfif0: bool,
-    ftfif0: bool,
-    feeif1: bool,
-    reserved1: u1,
-    sdeif1: bool,
-    taeif1: bool,
-    htfif1: bool,
-    ftfif1: bool,
-    reserved2: u4,
-    feeif2: bool,
-    reserved3: u1,
-    sdeif2: bool,
-    taeif2: bool,
-    htfif2: bool,
-    ftfif2: bool,
-    feeif3: bool,
-    reserved4: u1,
-    sdeif3: bool,
-    taeif3: bool,
-    htfif3: bool,
-    ftfif3: bool,
-    reserved5: u4,
-};
-
-pub const DmaIntf1 = bitpack struct(u32) {
-    feeif4: bool,
-    reserved0: u1,
-    sdeif4: bool,
-    taeif4: bool,
-    htfif4: bool,
-    ftfif4: bool,
-    feeif5: bool,
-    reserved1: u1,
-    sdeif5: bool,
-    taeif5: bool,
-    htfif5: bool,
-    ftfif5: bool,
-    reserved2: u4,
-    feeif6: bool,
-    reserved3: u1,
-    sdeif6: bool,
-    taeif6: bool,
-    htfif6: bool,
-    ftfif6: bool,
-    feeif7: bool,
-    reserved4: u1,
-    sdeif7: bool,
-    taeif7: bool,
-    htfif7: bool,
-    ftfif7: bool,
-    reserved5: u4,
-};
-
-pub const DmaIntc0 = bitpack struct(u32) {
-    feeifc0: bool = false,
+pub const Dmaf = bitpack struct(u6) {
+    fee: bool = false,
     reserved0: u1 = 0,
-    sdeifc0: bool = false,
-    taeifc0: bool = false,
-    htfifc0: bool = false,
-    ftfifc0: bool = false,
-    feeifc1: bool = false,
-    reserved1: u1 = 0,
-    sdeifc1: bool = false,
-    taeifc1: bool = false,
-    htfifc1: bool = false,
-    ftfifc1: bool = false,
-    reserved2: u4 = 0,
-    feeifc2: bool = false,
-    reserved3: u1 = 0,
-    sdeifc2: bool = false,
-    taeifc2: bool = false,
-    htfifc2: bool = false,
-    ftfifc2: bool = false,
-    feeifc3: bool = false,
-    reserved4: u1 = 0,
-    sdeifc3: bool = false,
-    taeifc3: bool = false,
-    htfifc3: bool = false,
-    ftfifc3: bool = false,
-    reserved5: u4 = 0,
+    sde: bool = false,
+    tae: bool = false,
+    htf: bool = false,
+    ftf: bool = false,
 };
 
-pub const DmaIntc1 = bitpack struct(u32) {
-    feeifc4: bool = false,
-    reserved0: u1 = 0,
-    sdeifc4: bool = false,
-    taeifc4: bool = false,
-    htfifc4: bool = false,
-    ftfifc4: bool = false,
-    feeifc5: bool = false,
-    reserved1: u1 = 0,
-    sdeifc5: bool = false,
-    taeifc5: bool = false,
-    htfifc5: bool = false,
-    ftfifc5: bool = false,
-    reserved2: u4 = 0,
-    feeifc6: bool = false,
-    reserved3: u1 = 0,
-    sdeifc6: bool = false,
-    taeifc6: bool = false,
-    htfifc6: bool = false,
-    ftfifc6: bool = false,
-    feeifc7: bool = false,
-    reserved4: u1 = 0,
-    sdeifc7: bool = false,
-    taeifc7: bool = false,
-    htfifc7: bool = false,
-    ftfifc7: bool = false,
-    reserved5: u4 = 0,
+pub const DmaInt0 = bitpack struct(u32) {
+    ch0: Dmaf,
+    ch1: Dmaf,
+    reserved0: u4 = 0,
+    ch2: Dmaf,
+    ch3: Dmaf,
+    reserved1: u4 = 0,
+};
+
+pub const DmaInt1 = bitpack struct(u32) {
+    ch4: Dmaf,
+    ch5: Dmaf,
+    reserved0: u4 = 0,
+    ch6: Dmaf,
+    ch7: Dmaf,
+    reserved1: u4 = 0,
+};
+
+pub const DmaBurst = bitpack struct(u2) {
+    single: bool = false,
+    incr4: bool = false,
+    incr8: bool = false,
+    incr16: bool = false,
+};
+
+pub const DmaSize = enum(u2) {
+    _8 = 0,
+    _16 = 1,
+    _32 = 2
+};
+
+pub const DmaTm = enum(u2) {
+    peripheral_to_memory = 0,
+    memory_to_peripheral = 1,
+    memory_to_memory = 2
 };
 
 pub const DmaChCtl = bitpack struct(u32) {
@@ -123,27 +53,43 @@ pub const DmaChCtl = bitpack struct(u32) {
     htfie: bool = false,
     ftfie: bool = false,
     tfcs: bool = false,
-    tm: u2 = 0,
+    tm: DmaTm = .peripheral_to_memory,
     cmen: bool = false,
     pnaga: bool = false,
     mnaga: bool = false,
-    pwidth: u2 = 0,
-    mwidth: u2 = 0,
+    pwidth: DmaSize = ._8,
+    mwidth: DmaSize = ._8,
     paif: bool = false,
     prio: u2 = 0,
     sbmen: bool = false,
     mbs: bool = false,
     reserved0: u1 = 0,
-    pburst: u2 = 0,
-    mburst: u2 = 0,
+    pburst: DmaBurst = .single,
+    mburst: DmaBurst = .single,
     perien: u3 = 0,
     reserved1: u4 = 0,
 };
 
+pub const DmaFcnt = enum(u3) {
+    not_empty = 0,
+    more_than_1_word = 1,
+    more_than_2_words = 2,
+    more_than_3_words = 3,
+    empty = 4,
+    full = 5,
+};
+
+pub const DmaFccv = enum(u2) {
+    one_word = 0,
+    two_words = 1,
+    three_words = 2,
+    four_words = 3,
+};
+
 pub const DmaChFctl = bitpack struct(u32) {
-    fccv: u2 = 0,
+    fccv: DmaFccv = .one_word,
     mdmen: bool = false,
-    fcnt: u3 = 0,
+    fcnt: DmaFcnt = .not_empty,
     reserved0: u1 = 0,
     feeie: bool = false,
     reserved1: u24 = 0,
@@ -159,10 +105,10 @@ pub const DmaChannel = extern struct {
 };
 
 pub const Dma = extern struct {
-    intf0: DmaIntf0,
-    intf1: DmaIntf1,
-    intc0: DmaIntc0,
-    intc1: DmaIntc1,
+    intf0: DmaInt0,
+    intf1: DmaInt1,
+    intc0: DmaInt0,
+    intc1: DmaInt1,
     ch: [8]DmaChannel,
 };
 
