@@ -1,4 +1,11 @@
+const cpu = @import("cpu");
+
 const RCU_BASE = 0x40023800;
+
+const PLLDIG_VCO_FREQUENCY = 960000000;
+const PLLDIG_INPUT_CLOCK_MIN_FREQUENCY = 19200000;
+const PLLDIG_INPUT_CLOCK_MAX_FREQUENCY = 52000000;
+const PLL_OUT_FREQUENCY = 480000000;
 
 pub const RcuCtl = bitpack struct(u32) {
     irc16men: bool = true,
@@ -407,6 +414,10 @@ pub fn enableLxtal(dri: u2) void {
 
 pub fn enableHxtal() void {
     rcu.ctl.hxtalpu = true; //HXTAL power up
+    for (0..10000) |_| {
+        asm volatile("nop");
+    }
+    rcu.ctl.hxtalready = true;
     rcu.ctl.hxtalen = true;
     while (!rcu.ctl.hxtalstb) {
         asm volatile("nop");
@@ -414,11 +425,36 @@ pub fn enableHxtal() void {
 }
 
 pub fn enablePlldig() void {
+    rcu.cfg1.bgpu = true;
     rcu.ctl.plldigpu = true; //PLL power up
     rcu.ctl.plldigen = true;
     while (!rcu.ctl.plldigstb) {
         asm volatile("nop");
     }
+}
+
+pub fn pllInit(source_hxtal: bool, input_frequency: usize, cpu_frequency: usize) bool {
+    if (input_frequency < PLLDIG_INPUT_CLOCK_MIN_FREQUENCY or input_frequency > PLLDIG_INPUT_CLOCK_MAX_FREQUENCY or
+        cpu_frequency == 0 or PLLDIG_VCO_FREQUENCY % input_frequency != 0 or PLL_OUT_FREQUENCY % cpu_frequency != 0) return false;
+    rcu.pll = RcuPll{.plldigsel = source_hxtal};
+    const plln = PLLDIG_VCO_FREQUENCY / input_frequency;
+    if (plln < 8) return false;
+    const plldiv_sys = PLL_OUT_FREQUENCY / cpu_frequency - 1;
+    if (plldiv_sys > 63) return false;
+    rcu.plldigcfg1 = RcuPlldigcfg1{.plldigint = @truncate(plln)};
+    rcu.plldigcfg0 = RcuPlldigcfg0{.plldigdiv_sys = @truncate(plldiv_sys)};
+    rcu.addctl = RcuAddctl{.trngckdiv = 5}; // 80 MHz TRNG clock
+    cpu.cpu.current_frequency = cpu_frequency;
+    cpu.cpu.apb2_frequency = cpu_frequency;
+    if (cpu_frequency > 80000000) {
+        rcu.cfg0.apb1psc = .div2;
+        cpu.cpu.apb1_frequency = cpu_frequency / 2;
+    } else {
+        cpu.cpu.apb1_frequency = cpu_frequency;
+    }
+    enablePlldig();
+    clockSwitch(.plldig);
+    return true;
 }
 
 pub fn clockSwitch(sw: RcuCfg0Scs) void {

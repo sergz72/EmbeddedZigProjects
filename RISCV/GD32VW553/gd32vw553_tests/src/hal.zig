@@ -24,7 +24,7 @@ inline fn initClock() void {
 
 fn initTimer() void {
     rcu.rcu.apb1en.timer5en = true;
-    TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
+    TIMER_INSTANCE.psc = @truncate(cpu.cpu.apb1_frequency / 10000 - 1);
     TIMER_INSTANCE.car = 10000 - 1; //1 second interval
     TIMER_INSTANCE.dmainten = .{.upie = true};
     eclic.enableIrq(interrupts.Interrupt.TIMER5);
@@ -33,8 +33,12 @@ fn initTimer() void {
 
 export fn SystemInit() callconv(.c) void {
     board.init();
-    board.initUsart(115200, &usart_callback);
+    rcu.enableHxtal();
+    if (!rcu.pllInit(true, 40000000, 80000000)) {
+        @trap();
+    }
     cpu_timer.delayInit();
+    board.initUsart(115200, &usart_callback);
     initTimer();
     trng.init();
 }

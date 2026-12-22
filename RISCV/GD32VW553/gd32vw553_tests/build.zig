@@ -48,7 +48,10 @@ pub fn build(b: *std.Build) !void {
     const rcu = b.addModule("rcu", .{
         .root_source_file = b.path("../lib/rcu.zig"),
         .target = target,
-        .optimize = optimize
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu },
+        },
     });
 
     const csrs = b.addModule("csrs", .{

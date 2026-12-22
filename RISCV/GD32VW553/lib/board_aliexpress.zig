@@ -54,7 +54,7 @@ pub fn initUsart(baud: usize, callback: *const fn(u8) void) void {
     rcu.rcu.apb1en.usart0en = true;
     USART_TX_PORT.init(USART_TX_PIN_MASK, USART_TX_PIN_INIT);
     USART_RX_PORT.init(USART_RX_PIN_MASK, USART_RX_PIN_INIT);
-    USART_INSTANCE.init(baud, cpu.cpu.current_frequency);
+    USART_INSTANCE.init(baud, cpu.cpu.apb1_frequency);
     eclic.enableIrq(interrupts.Interrupt.USART0);
     usart_writer.usart_writer.writeCharFunc = usartWrite;
 }
