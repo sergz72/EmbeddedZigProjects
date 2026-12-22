@@ -1,3 +1,7 @@
+const generic_rtc = @import("generic_rtc");
+const pmu = @import("pmu");
+const rcu = @import("rcu");
+
 const RTC_BASE = 0x40002800;
 
 pub const RtcTime = bitpack struct(u32) {
@@ -13,20 +17,47 @@ pub const RtcTime = bitpack struct(u32) {
     reserved2: u9 = 0,
 };
 
+pub const RtcWeekday = enum(u3) {
+    unknown = 0,
+    monday = 1,
+    tuesday = 2,
+    wednesday = 3,
+    thursday = 4,
+    friday = 5,
+    saturday = 6,
+    sunday = 7
+};
+
 pub const RtcDate = bitpack struct(u32) {
     dayu: u4 = 1,
     dayt: u2 = 0,
     reserved0: u2 = 0,
     monu: u4 = 1,
-    mont: bool = false,
-    dow: u3 = 1,
+    mont: u1 = 0,
+    dow: RtcWeekday = .monday,
     yru: u4 = 0,
     yrt: u4 = 0,
     reserved1: u8 = 0,
 };
 
+pub const RtcOs = enum(u2) {
+    disable = 0,
+    alarm0 = 1,
+    alarm1 = 2,
+    wakeup = 3,
+};
+
+pub const RtcWtcs = enum(u3) {
+    rtc_div16 = 0,
+    rtc_div8 = 1,
+    rtc_div4 = 2,
+    rtc_div2 = 3,
+    ck_spre = 4,
+    ck_spre_and65536add = 6
+};
+
 pub const RtcCtl = bitpack struct(u32) {
-    wtcs: u3 = 0,
+    wtcs: RtcWtcs = .rtc_div16,
     tseg: bool = false,
     refen: bool = false,
     bpshad: bool = false,
@@ -45,7 +76,7 @@ pub const RtcCtl = bitpack struct(u32) {
     dsm: bool = false,
     cos: bool = false,
     opol: bool = false,
-    os: u2 = 0,
+    os: RtcOs = .disable,
     coen: bool = false,
     reserved0: u7 = 0,
     out2en: bool = false,
@@ -115,7 +146,7 @@ pub const RtcDts = bitpack struct(u32) {
     reserved0: u2 = 0,
     monu: u4 = 0,
     mont: bool = false,
-    dow: u3 = 0,
+    dow: RtcWeekday = .unknown,
     reserved1: u16 = 0,
 };
 
@@ -155,6 +186,12 @@ pub const RtcAlrmss = bitpack struct(u32) {
     reserved1: u4 = 0,
 };
 
+pub const InternalRtcError = error{
+    Timeout
+};
+
+pub const RtcError = InternalRtcError || generic_rtc.RtcDataError;
+
 pub const Rtc = extern struct {
     time: RtcTime,
     date: RtcDate,
@@ -163,8 +200,7 @@ pub const Rtc = extern struct {
     psc: RtcPsc,
     wut: u32,
     cosc: RtcCosc,
-    alrm0td: RtcAlrmtd,
-    alrm1td: RtcAlrmtd,
+    alrmtd: [2]RtcAlrmtd,
     wpk: u32,
     ss: u32,
     shiftctl: RtcShiftctl,
@@ -173,11 +209,113 @@ pub const Rtc = extern struct {
     ssts: u32,
     hrfc: RtcHrfc,
     tamp: RtcTamp,
-    alrm0ss: RtcAlrmss,
-    alrm1ss: RtcAlrmss,
+    alrmss: [2]RtcAlrmss,
     reserved0: [36]u8,
     bkp: [20]u32,
 };
+
+pub fn unlock() void {
+    // Write the key sequence to the write protection register to unlock
+    rtc.wpk = 0xCA;
+    rtc.wpk = 0x53;
+}
+
+pub fn lock() void {
+    // Write any value to the write protection register to lock
+    rtc.wpk = 0xFF;
+}
+
+pub fn enterInit(timeout: usize) RtcError!void {
+    if (rtc.stat.initf) return;
+    rtc.stat.initm = true;
+    for (0..timeout) |_| {
+        if (rtc.stat.initf) return;
+    }
+    return InternalRtcError.Timeout;
+}
+
+fn exitInit() void {
+    rtc.stat.initm = false;
+}
+
+fn waitSync(timeout: usize) RtcError!void {
+    for (0..timeout) |_| {
+        if (rtc.stat.rsyncf) return;
+    }
+    return InternalRtcError.Timeout;
+}
+
+pub fn init(drv: rcu.RcuLseDrv) RtcError!void {
+    if (rcu.rcu.bdcr.rtcen) {
+        return;
+    }
+    pmu.unlockBackupDomain();
+    defer pmu.lockBackupDomain();
+    rcu.backupDomainReset();
+    rcu.lseOn(drv);
+    rcu.rcu.bdcr.rtcsel = .lse;
+    rcu.rcu.bdcr.rtcen = true;
+}
+
+pub fn setTime(data: *generic_rtc.RtcData, timeout: usize) RtcError!void {
+    try data.validate();
+    var wd: u3 = @truncate(@backingInt(data.wday));
+    if (wd == 0) {
+        wd = 7;
+    }
+    const month = @backingInt(data.month);
+    const mu = month % 10;
+    const mt = month / 10;
+    const year = data.year - 2000;
+    pmu.unlockBackupDomain();
+    defer pmu.lockBackupDomain();
+    unlock();
+    defer lock();
+    try enterInit(timeout);
+    rtc.time = RtcTime{
+        .hru = @truncate(data.hours % 10),
+        .hrt = @truncate(data.hours / 10),
+        .mnu = @truncate(data.minutes % 10),
+        .mnt = @truncate(data.minutes / 10),
+        .scu = @truncate(data.seconds % 10),
+        .sct = @truncate(data.seconds / 10),
+    };
+    rtc.date = RtcDate{
+        .yru = @truncate(year % 10),
+        .yrt = @truncate(year / 10),
+        .monu = @truncate(mu),
+        .mont = @truncate(mt),
+        .dayu = @truncate(data.day % 10),
+        .dayt = @truncate(data.day / 10),
+        .dow = @bitCast(wd),
+    };
+    exitInit();
+    try waitSync(timeout);
+}
+
+pub fn getTime(rtc_data: *generic_rtc.RtcData) RtcError!void {
+    while (true) {
+        const tr = rtc.time;
+        const dr = rtc.date;
+        const tr2 = rtc.time;
+        const dr2 = rtc.date;
+        if (tr == tr2 and dr == dr2) {
+            var weekday = @as(u8, @backingInt(dr.dow));
+            if (weekday == 7) {
+                weekday = 0;
+            }
+            rtc_data.seconds = @as(u8, tr.sct) * 10 + tr.scu;
+            rtc_data.minutes = @as(u8, tr.mnt) * 10 + tr.mnu;
+            rtc_data.hours = @as(u8, tr.hrt) * 10 + tr.hru;
+            rtc_data.day = @as(u8, dr.dayt) * 10 + dr.dayu;
+            rtc_data.month = @bitCast(@as(u8, dr.mont) * 10 + dr.monu);
+            rtc_data.year = @as(u32, dr.yrt) * 10 + dr.yru + 2000;
+            rtc_data.wday = @bitCast(weekday);
+            rtc_data.buildYDay();
+            return;
+        }
+    }
+}
 
 pub const rtc: *volatile Rtc = @ptrFromInt(RTC_BASE);
 

@@ -383,6 +383,25 @@ pub const Rcu = extern struct {
     dsv: RcuDsv,
 };
 
+pub fn enableIrc32k() void {
+    rcu.rstsck.irc32ken = true;
+    while (!rcu.rstsck.irc32kstb) {
+        asm volatile("nop");
+    }
+}
+
+pub fn getResetCause() []const u8 {
+    const rstsck = rcu.rstsck;
+    rcu.rstsck.rstfc = true; // Clear reset flags after reading
+    if (rstsck.eprstf) return "External pin Reset";
+    if (rstsck.porrstf) return "POR Reset";
+    if (rstsck.swrstf) return "Software Reset";
+    if (rstsck.fwdgtrstf) return "FWDT Reset";
+    if (rstsck.wwdgtrstf) return "WWDG Reset";
+    if (rstsck.lprstf) return "Low Power Reset";
+    return "Unknown Reset Cause";
+}
+
 pub const rcu: *volatile Rcu = @ptrFromInt(RCU_BASE);
 
 test "sizeof test" {

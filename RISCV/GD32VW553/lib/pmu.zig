@@ -1,18 +1,34 @@
 const PMU_BASE = 0x40007000;
 
+pub const PmuLden = enum(u2) {
+    disable = 0,
+    enable = 3,
+};
+
+pub const PmuLvdt = enum(u3) {
+    _2v1 = 0,
+    _2v3 = 1,
+    _2v4 = 2,
+    _2v6 = 3,
+    _2v7 = 4,
+    _2v9 = 5,
+    _3v0 = 6,
+    _3v1 = 7,
+};
+
 pub const PmuCtl0 = bitpack struct(u32) {
     ldolp: bool = false,
     stbmod: bool = false,
     wurst: bool = false,
     stbrst: bool = false,
     lvden: bool = false,
-    lvdt: u3 = 0,
+    lvdt: PmuLvdt = ._2v1,
     bkpwen: bool = false,
     reserved0: u1 = 0,
     ldlp: bool = false,
     ldnp: bool = false,
     reserved1: u6 = 0,
-    lden: u2 = 0,
+    lden: PmuLden = .disable,
     reserved2: u12 = 0,
 };
 
@@ -91,7 +107,7 @@ pub const PmuPar0 = bitpack struct(u32) {
 pub const PmuPar1 = bitpack struct(u32) {
     twk_sram1: u8 = 32,
     twk_sram2: u8 = 32,
-    twk_sram3: u8 = 0,
+    twk_sram3: u8 = 32,
     reserved0: u5 = 0,
     twksram1en: bool = false,
     twksram2en: bool = false,
