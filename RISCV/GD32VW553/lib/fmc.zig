@@ -88,9 +88,8 @@ pub const FmcRft1 = bitpack struct(u32) {
 
 pub const FmcError = error {
     Timeout,
-    ProgramError,
-    ProgramAlignmentError,
     ProtectionError,
+    UnknownError,
     InvalidAddress
 };
 
@@ -136,16 +135,13 @@ pub fn flashLock() void {
 pub fn wait(timeout: usize) FmcError!void {
     for (0..timeout) |_| {
         const sts = fmc.stat;
-        if (sts.pgerr) {
-            return FmcError.ProgramError;
-        }
-        if (sts.pgaerr) {
-            return FmcError.ProgramAlignmentError;
-        }
         if (sts.wperr) {
             return FmcError.ProtectionError;
         }
         if (!sts.busy) {
+            if (!sts.endf) {
+                return FmcError.UnknownError;
+            }
             return;
         }
     }
@@ -201,6 +197,5 @@ pub fn write(address: usize, data: []const u8) FmcError!void {
 pub const fmc: *volatile Fmc = @ptrFromInt(FMC_BASE);
 
 test "sizeof test" {
-    const std = @import("std");
     try std.testing.expectEqual(0x240, @sizeOf(Fmc));
 }

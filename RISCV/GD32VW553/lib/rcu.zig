@@ -292,10 +292,17 @@ pub const RcuRstsck = bitpack struct(u32) {
     lprstf: bool = false,
 };
 
+pub const RcuPlldigOsel = enum(u2) {
+    _192MHz = 0,
+    _240MHz = 1,
+    _320MHz = 2,
+    _480MHz = 3,
+};
+
 pub const RcuPlldigcfg0 = bitpack struct(u32) {
     reserved0: u24 = 0,
-    plldigosel: u2 = 3,
-    plldigfsysdiv: u6 = 2,
+    plldigosel: RcuPlldigOsel = ._480MHz,
+    plldigdiv_sys: u6 = 2,
 };
 
 pub const RccCfg1I2c0Sel = enum(u2) {
@@ -333,7 +340,7 @@ pub const RcuCfg1 = bitpack struct(u32) {
 
 pub const RcuAddctl = bitpack struct(u32) {
     reserved0: u1 = 0,
-    rngckdiv: u5 = 0,
+    trngckdiv: u5 = 0,
     reserved1: u26 = 0,
 };
 
@@ -399,8 +406,17 @@ pub fn enableLxtal(dri: u2) void {
 }
 
 pub fn enableHxtal() void {
+    rcu.ctl.hxtalpu = true; //HXTAL power up
     rcu.ctl.hxtalen = true;
     while (!rcu.ctl.hxtalstb) {
+        asm volatile("nop");
+    }
+}
+
+pub fn enablePlldig() void {
+    rcu.ctl.plldigpu = true; //PLL power up
+    rcu.ctl.plldigen = true;
+    while (!rcu.ctl.plldigstb) {
         asm volatile("nop");
     }
 }

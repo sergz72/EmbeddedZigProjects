@@ -6,6 +6,7 @@ const eclic = @import("eclic");
 const usart = @import("usart");
 const cpu = @import("cpu");
 const interrupts = @import("interrupts");
+const usart_writer = @import("usart_writer");
 
 comptime {
     // Forces Zig to analyze and keep exported symbols/declarations
@@ -55,6 +56,11 @@ pub fn initUsart(baud: usize, callback: *const fn(u8) void) void {
     USART_RX_PORT.init(USART_RX_PIN_MASK, USART_RX_PIN_INIT);
     USART_INSTANCE.init(baud, cpu.cpu.current_frequency);
     eclic.enableIrq(interrupts.Interrupt.USART0);
+    usart_writer.usart_writer.writeCharFunc = usartWrite;
+}
+
+pub fn usartWrite(byte: u8) void {
+    USART_INSTANCE.write(byte);
 }
 
 pub fn init() void {

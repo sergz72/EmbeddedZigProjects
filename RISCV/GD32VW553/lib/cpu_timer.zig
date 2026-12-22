@@ -79,7 +79,7 @@ pub fn delayInit() void {
     p_us = p_loop_us >> 2;
 }
 
-pub fn delayUs(us: u32) void {
+pub fn delayus(us: u32) void {
     timer_interrupt = false;
     const us_ticks = us * p_us; 
     const time = getTime();
@@ -89,6 +89,10 @@ pub fn delayUs(us: u32) void {
     while (!timer_interrupt) {
         asm volatile ("wfi");
     }
+}
+
+pub fn delayms(ms: u32) void {
+    delayus(ms * 1000);
 }
 
 pub fn delayLoopus(us: usize) void {

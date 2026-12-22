@@ -1,0 +1,14 @@
+.{
+    .name = .gd32vw553_tests,
+    .version = "0.0.1",
+    .fingerprint =  0xc2a4b02d18c17466, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.0-dev.2056+79a9897cd",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        // For example...
+        //"LICENSE",
+        //"README.md",
+    },
+}
