@@ -8,6 +8,10 @@ const flash_commands = @import("flash_commands");
 const usb_writer = @import("usb_writer");
 const trng = @import("trng");
 const trng_commands = @import("trng_commands");
+const aes_commands = @import("aes_commands");
+const cau = @import("cau");
+const crc = @import("crc");
+const crc_commands = @import("crc_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -23,10 +27,30 @@ const shell_init = shell.ShellInit{
     }
 };
 
+const crc_generators: crc_commands.Generators = .{
+    .crc8 = null,
+    .crc16 = null,
+    .crc32 = &crc32
+};
+
+const aes_engines: aes_commands.Engines = .{
+    .gen_random = &trngGen,
+    .implementations = &.{
+        .{
+            .encrypt = &aesEncrypt,
+            .decrypt = &aesDecrypt
+        }
+    }
+};
+
 const rng: trng_commands.Rng = .{
     .gen = &trngGen,
     .init = &trngInit
 };
+
+fn crc32(data: []const u8) u32 {
+    return crc.crc32(data) orelse return 0;
+}
 
 fn trngGen(data: []u32) bool {
     return trng.generate(data);
@@ -34,6 +58,20 @@ fn trngGen(data: []u32) bool {
 
 fn trngInit(seed: usize) void {
     _ = seed;
+}
+
+fn aesEncrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
+    cau.config(.aes_cbc, if (key.len == 32) ._256bit else ._128bit, false);
+    if (!cau.setKey(key)) return false;
+    if (!cau.setIv(iv)) return false;
+    return cau.processBlocks(in, out);
+}
+
+fn aesDecrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
+    cau.config(.aes_cbc, if (key.len == 32) ._256bit else ._128bit, true);
+    if (!cau.setKey(key)) return false;
+    if (!cau.setIv(iv)) return false;
+    return cau.processBlocks(in, out);
 }
 
 inline fn timerHandler() void {
@@ -50,7 +88,8 @@ export fn main() callconv(.c) noreturn {
     system_commands.registerCommands(hal.sh) catch { while (true){} };
     flash_commands.registerCommands(hal.sh, &trngGen) catch { while (true){} };
     trng_commands.registerCommands(hal.sh, &rng) catch { while (true){} };
-
+    aes_commands.registerCommands(hal.sh, &aes_engines) catch { while (true){} };
+    crc_commands.registerCommands(hal.sh, &crc_generators) catch { while (true){} };
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
 
     hal.startTimer();

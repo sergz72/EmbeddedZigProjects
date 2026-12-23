@@ -87,6 +87,18 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const cau = b.addModule("cau", .{
+        .root_source_file = b.path("../lib/cau.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const crc = b.addModule("crc", .{
+        .root_source_file = b.path("../lib/crc.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const cpu_timer = b.addModule("cpu_timer", .{
         .root_source_file = b.path("../lib/cpu_timer.zig"),
         .target = target,
@@ -189,6 +201,26 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const aes_commands = b.addModule("aes_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/aes_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "utils", .module = utils }
+        } 
+    });
+
+    const crc_commands = b.addModule("crc_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/crc_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "utils", .module = utils }
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "gd32vw553_tests.elf",
         .root_module = b.createModule(.{
@@ -205,6 +237,10 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "flash_commands", .module = flash_commands },
                 .{ .name = "trng_commands", .module = trng_commands },
                 .{ .name = "trng", .module = trng },
+                .{ .name = "cau", .module = cau },
+                .{ .name = "aes_commands", .module = aes_commands },
+                .{ .name = "crc", .module = crc },
+                .{ .name = "crc_commands", .module = crc_commands }
             },
         }),
     });

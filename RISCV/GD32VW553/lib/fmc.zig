@@ -9,6 +9,8 @@ const ERASE_TIMEOUT = 0x40000000; // internal flash erase operation timeout
 const PROGRAMMING_TIMEOUT = 0x00100000; // internal flash program operation timeout
 const OPERATION_TIMEOUT = 0x10000000; // flash common operation timeout
 
+const PAGE_SIZE = 4096;
+
 pub const FmcStat = bitpack struct(u32) {
     busy: bool = false,
     reserved0: u3 = 0,
@@ -149,6 +151,9 @@ pub fn wait(timeout: usize) FmcError!void {
 }
 
 pub fn pageErase(address: usize) FmcError!void {
+    if (address & (PAGE_SIZE - 1) != 0) {
+        return FmcError.InvalidAddress;
+    }
     fmc.ctl.per = true;
     fmc.addr = address;
     fmc.ctl.start = true;

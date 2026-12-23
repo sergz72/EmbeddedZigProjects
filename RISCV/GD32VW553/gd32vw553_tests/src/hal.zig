@@ -41,6 +41,8 @@ export fn SystemInit() callconv(.c) void {
     board.initUsart(115200, &usart_callback);
     initTimer();
     trng.init();
+    rcu.rcu.ahb1en.crcen = true;
+    rcu.rcu.ahb2en.cauen = true;
 }
 
 pub inline fn startTimer() void {
