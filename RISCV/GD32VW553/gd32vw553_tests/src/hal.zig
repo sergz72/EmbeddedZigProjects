@@ -8,6 +8,7 @@ const rcu = @import("rcu");
 const shell = @import("shell");
 const fmc = @import("fmc");
 const trng = @import("trng");
+const rtc = @import("rtc");
 
 const TIMER_INSTANCE = timer.bctm5;
 
@@ -43,6 +44,7 @@ export fn SystemInit() callconv(.c) void {
     trng.init();
     rcu.rcu.ahb1en.crcen = true;
     rcu.rcu.ahb2en.cauen = true;
+    rtc.init(3);
 }
 
 pub inline fn startTimer() void {

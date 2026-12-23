@@ -240,21 +240,22 @@ fn exitInit() void {
 
 fn waitSync(timeout: usize) RtcError!void {
     for (0..timeout) |_| {
-        if (rtc.stat.rsyncf) return;
+        if (rtc.stat.rsynf) return;
     }
     return InternalRtcError.Timeout;
 }
 
-pub fn init(drv: u2) RtcError!void {
-    if (rcu.rcu.bdcr.rtcen) {
+pub fn init(drv: u2) void {
+    if (rcu.rcu.bdctl.rtcen) {
         return;
     }
+    rcu.rcu.apb1en.pmuen = true;
     pmu.unlockBackupDomain();
-    defer pmu.lockBackupDomain();
     rcu.backupDomainReset();
     rcu.enableLxtal(drv);
-    rcu.bdctl.rtcsrc = .lxtal;
-    rcu.bdctl.rtcen = true;
+    rcu.rcu.bdctl.rtcsrc = .lxtal;
+    rcu.rcu.bdctl.rtcen = true;
+    pmu.lockBackupDomain();
 }
 
 pub fn setTime(data: *generic_rtc.RtcData, timeout: usize) RtcError!void {

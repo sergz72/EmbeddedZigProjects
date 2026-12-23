@@ -108,6 +108,29 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+    const pmu = b.addModule("pmu", .{
+        .root_source_file = b.path("../lib/pmu.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const generic_rtc = b.addModule("generic_rtc", .{
+        .root_source_file = b.path("../../../common_lib/rtc/generic_rtc.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const rtc = b.addModule("rtc", .{
+        .root_source_file = b.path("../lib/rtc.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rcu", .module = rcu },
+            .{ .name = "pmu", .module = pmu },
+            .{ .name = "generic_rtc", .module = generic_rtc }
+        },
+    });
+
     const cpu_timer = b.addModule("cpu_timer", .{
         .root_source_file = b.path("../lib/cpu_timer.zig"),
         .target = target,
@@ -184,6 +207,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "shell", .module = shell },
             .{ .name = "fmc", .module = fmc },
             .{ .name = "trng", .module = trng },
+            .{ .name = "rtc", .module = rtc },
         }
     });
 
@@ -239,6 +263,17 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const rtc_commands = b.addModule("rtc_commands", .{
+        .root_source_file = b.path("../lib/shell_commands/rtc_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "rtc", .module = rtc },
+            .{ .name = "generic_rtc", .module = generic_rtc }
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "gd32vw553_tests.elf",
         .root_module = b.createModule(.{
@@ -258,7 +293,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "cau", .module = cau },
                 .{ .name = "aes_commands", .module = aes_commands },
                 .{ .name = "crc", .module = crc },
-                .{ .name = "crc_commands", .module = crc_commands }
+                .{ .name = "crc_commands", .module = crc_commands },
+                .{ .name = "rtc_commands", .module = rtc_commands }
             },
         }),
     });

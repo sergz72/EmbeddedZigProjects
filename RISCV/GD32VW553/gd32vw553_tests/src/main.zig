@@ -12,6 +12,7 @@ const aes_commands = @import("aes_commands");
 const cau = @import("cau");
 const crc = @import("crc");
 const crc_commands = @import("crc_commands");
+const rtc_commands = @import("rtc_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -92,6 +93,8 @@ export fn main() callconv(.c) noreturn {
     trng_commands.registerCommands(hal.sh, &rng) catch { while (true){} };
     aes_commands.registerCommands(hal.sh, &aes_engines) catch { while (true){} };
     crc_commands.registerCommands(hal.sh, &crc_generators) catch { while (true){} };
+    rtc_commands.registerCommands(hal.sh) catch { while (true){} };
+
     _ = usart_writer.usart_writer.writer.write(hal.getResetCause()) catch { while (true){} };
 
     hal.startTimer();
