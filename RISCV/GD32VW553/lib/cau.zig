@@ -193,6 +193,22 @@ pub fn processBlocks(data: []const u8, output: []u8) bool {
     return true;
 }
 
+pub fn key_derivation(key: []const u8) bool {
+    config(.aes_key_derivation, if (key.len == 32) ._256bit else ._128bit, true);
+    if (!setKey(key)) return false;
+    enable();
+    while (cau.stat0.busy or cau.ctl.cauen) {
+        asm volatile ("nop");
+    }
+    return true;
+}
+
+pub fn setAlgorithm(algorithm: CauAlgorithm) void {
+    const alg = @backingInt(algorithm);
+    cau.ctl.algm = @truncate(alg);
+    cau.ctl.algm_3 = @truncate(alg >> 3);
+}
+
 pub const cau: *volatile Cau = @ptrFromInt(CAU_BASE);
 
 test "sizeof test" {

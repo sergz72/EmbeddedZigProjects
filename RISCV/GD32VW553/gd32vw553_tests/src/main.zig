@@ -68,8 +68,8 @@ fn aesEncrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
 }
 
 fn aesDecrypt(key: []const u8, iv: []const u8, in: []const u8, out: []u8) bool {
-    cau.config(.aes_cbc, if (key.len == 32) ._256bit else ._128bit, true);
-    if (!cau.setKey(key)) return false;
+    if (!cau.key_derivation(key)) return false;
+    cau.setAlgorithm(.aes_cbc);
     if (!cau.setIv(iv)) return false;
     return cau.processBlocks(in, out);
 }
