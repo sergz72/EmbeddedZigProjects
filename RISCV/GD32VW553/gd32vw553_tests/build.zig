@@ -99,6 +99,15 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "interrupts", .module = interrupts },
+        },
+    });
+
     const cpu_timer = b.addModule("cpu_timer", .{
         .root_source_file = b.path("../lib/cpu_timer.zig"),
         .target = target,
@@ -112,6 +121,12 @@ pub fn build(b: *std.Build) !void {
 
     const usart_writer = b.addModule("usart_writer", .{
         .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -130,6 +145,9 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "cpu", .module = cpu },
             .{ .name = "interrupts", .module = interrupts },
             .{ .name = "usart_writer", .module = usart_writer },
+            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "system_timer", .module = cpu_timer },
         }
     });
 

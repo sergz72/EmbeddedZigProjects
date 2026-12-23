@@ -157,6 +157,11 @@ pub const UsartRfcs = bitpack struct(u32) {
     reserved1: u16 = 0,
 };
 
+pub const UsartDr = extern union {
+    b: u8,
+    w: u32,
+};
+
 pub const Usart = extern struct {
     ctl0: UsartCtl0,
     ctl1: UsartCtl1,
@@ -167,8 +172,8 @@ pub const Usart = extern struct {
     cmd: UsartCmd,
     stat: UsartStat,
     intc: UsartIntc,
-    rdata: u32,
-    tdata: u32,
+    rdata: UsartDr,
+    tdata: UsartDr,
     reserved0: [37]u32,
     chc: UsartChc,
     reserved1: [3]u32,
@@ -183,7 +188,7 @@ pub const Usart = extern struct {
         while (!self.stat.tbe) {
             asm volatile ("nop");
         }
-        self.tdata = byte;
+        self.tdata.b = byte;
     }
 };
 

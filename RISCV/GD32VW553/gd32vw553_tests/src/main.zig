@@ -22,7 +22,7 @@ const shell_init = shell.ShellInit{
     .source_init = &.{
         shell.ShellSourceInit{
             .writer = &usart_writer.usart_writer.writer,
-            .echo_func = board.usartWrite
+            .echo_func = board.shellWriteCharDma
         }
     }
 };
@@ -83,6 +83,8 @@ inline fn timerHandler() void {
 
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
+
+    board.usartDmaInit(1024, a) catch { while (true){} };
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
     system_commands.registerCommands(hal.sh) catch { while (true){} };

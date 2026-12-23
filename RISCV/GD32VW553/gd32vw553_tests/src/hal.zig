@@ -38,7 +38,7 @@ export fn SystemInit() callconv(.c) void {
         @trap();
     }
     cpu_timer.delayInit();
-    board.initUsart(115200, &usart_callback);
+    board.initUsart(115200, &usart_callback, true);
     initTimer();
     trng.init();
     rcu.rcu.ahb1en.crcen = true;
