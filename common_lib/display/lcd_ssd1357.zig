@@ -46,6 +46,7 @@ const SSD1357_CMD_SETCOMMANDLOCK : u8 = 0xFD;
 pub const LcdSSD1357 = struct {
     spi_lcd: spi_lcd.SpiLcd,
     reset_set: *const fn (bool) void,
+    delayms: *const fn (usize) void,
 
     pub fn reset(self: *LcdSSD1357) void {
         self.reset_set(true);
@@ -53,7 +54,7 @@ pub const LcdSSD1357 = struct {
         self.reset_set(false);
         system_timer.delayus(5);
         self.reset_set(true);
-        system_timer.delayms(300);
+        self.delayms(300);
     }
 
     pub fn init(self: *LcdSSD1357, madctl: u8) void {

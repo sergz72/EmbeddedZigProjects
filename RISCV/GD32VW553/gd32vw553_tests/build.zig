@@ -204,7 +204,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "usart_writer", .module = usart_writer },
             .{ .name = "dma_sender", .module = dma_sender },
             .{ .name = "dma", .module = dma },
-            .{ .name = "system_timer", .module = cpu_timer },
+            .{ .name = "cpu_timer", .module = cpu_timer },
         }
     });
 
@@ -257,7 +257,6 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "shell", .module = shell },
             .{ .name = "allocator", .module = allocator },
             .{ .name = "hal", .module = hal },
-            .{ .name = "system_timer", .module = cpu_timer },
         }
     });
 
@@ -353,7 +352,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "crc_commands", .module = crc_commands },
                 .{ .name = "rtc_commands", .module = rtc_commands },
                 .{ .name = "i2c_commands", .module = i2c_commands },
-                .{ .name = "spi_commands", .module = spi_commands }
+                .{ .name = "spi_commands", .module = spi_commands },
+                .{ .name = "cpu_timer", .module = cpu_timer }
             },
         }),
     });

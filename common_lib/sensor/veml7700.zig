@@ -1,5 +1,3 @@
-const system_timer = @import("system_timer");
-
 pub const VEML7700_I2C_ADDRESS = 0x10;
 
 const VEML7700_REG_CONFIG         = 0;
@@ -69,6 +67,7 @@ pub const VEML7700Result = struct {
 pub const VEML7700 = struct {
     i2c_read: *const fn(u8) ?u16,
     i2c_write: *const fn(u8, u16) bool,
+    delayms: *const fn(usize) void,
     i2c_error_name: []const u8 = &.{},
 
     fn checkId(self: *volatile VEML7700) VEML7700Error!void {
@@ -121,7 +120,7 @@ pub const VEML7700 = struct {
         result.gain = ._0p125;
         result.tries = 1;
         if (wait)
-            system_timer.delayms(1500);
+            self.delayms(1500);
         while (true) {
             var raw = self.i2c_read(VEML7700_REG_ALS);
             if (raw == null) {
@@ -142,7 +141,7 @@ pub const VEML7700 = struct {
                 result.gain = ._2;
             }
             try self.setConfig(result.gain);
-            system_timer.delayms(1500);
+            self.delayms(1500);
             raw = self.i2c_read(VEML7700_REG_ALS);
             if (raw == null) {
                 return VEML7700Error.I2CErrorReadRegAls;
@@ -152,7 +151,7 @@ pub const VEML7700 = struct {
             if (value == 0xFFFF) { // overflow
                 result.gain = ._0p125;
                 result.tries += 1;
-                system_timer.delayms(1500);
+                self.delayms(1500);
             } else {
                 result.lux = calculateLux(value, result.gain);
                 result.raw = value;

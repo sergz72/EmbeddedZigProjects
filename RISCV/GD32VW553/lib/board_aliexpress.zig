@@ -10,7 +10,7 @@ const interrupts = @import("interrupts");
 const usart_writer = @import("usart_writer");
 const dma_sender = @import("dma_sender");
 const dma = @import("dma");
-const system_timer = @import("system_timer");
+const cpu_timer = @import("cpu_timer");
 
 comptime {
     // Forces Zig to analyze and keep exported symbols/declarations
@@ -64,7 +64,7 @@ const USART_DMA_INIT = dma.DmaInitMemoryToPeripheral {
 var usart_callback: *const fn(u8) void = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usartDmaStart,
-    .delayms = system_timer.delayms,
+    .delayms = cpu_timer.delayms,
     .get_transfer_length = &dma_sender.getTransferLength,
 };
 

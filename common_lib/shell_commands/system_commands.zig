@@ -2,7 +2,6 @@ const std = @import("std");
 const shell = @import("shell");
 const alloc = @import("allocator");
 const hal = @import("hal");
-const system_timer = @import("system_timer");
 
 const free_command = shell.ShellCommand{
     .name = "free",
@@ -25,6 +24,8 @@ const delay_command = shell.ShellCommand{
     .handler = delayHandler
 };
 
+var delayms: *const fn(usize) void = undefined;
+
 fn freeHandler(parameters: shell.ShellHandlerParameters) std.Io.Writer.Error!isize {
     try parameters.writer.print("{} bytes free\n", .{alloc.getFreeSize()});
     return 0;
@@ -41,11 +42,12 @@ fn delayHandler(parameters: shell.ShellHandlerParameters) std.Io.Writer.Error!is
         try parameters.writer.print("invalid number {s}\n", .{parameters.argv[0]});
         return 1;
     };
-    system_timer.delayms(ms);
+    delayms(ms);
     return 0;
 }
 
-pub fn registerCommands(sh: *shell.Shell) shell.ShellError!void {
+pub fn registerCommands(sh: *shell.Shell, delay_ms: *const fn(usize) void) shell.ShellError!void {
+    delayms = delay_ms;
     try sh.registerCommand(&free_command);
     try sh.registerCommand(&reboot_command);
     try sh.registerCommand(&delay_command);

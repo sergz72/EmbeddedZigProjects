@@ -15,6 +15,7 @@ const crc_commands = @import("crc_commands");
 const rtc_commands = @import("rtc_commands");
 const i2c_commands = @import("i2c_commands");
 const spi_commands = @import("spi_commands");
+const cpu_timer = @import("cpu_timer");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -90,7 +91,7 @@ export fn main() callconv(.c) noreturn {
     board.usartDmaInit(1024, a) catch { while (true){} };
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
-    system_commands.registerCommands(hal.sh) catch { while (true){} };
+    system_commands.registerCommands(hal.sh, cpu_timer.delayms) catch { while (true){} };
     flash_commands.registerCommands(hal.sh, &trngGen) catch { while (true){} };
     trng_commands.registerCommands(hal.sh, &rng) catch { while (true){} };
     aes_commands.registerCommands(hal.sh, &aes_engines) catch { while (true){} };
