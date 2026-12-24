@@ -1,0 +1,14 @@
+.{
+    .name = .stm32h743_tests,
+    .version = "0.0.1",
+    .fingerprint = 0x50a999d33b279334, // Changing this has security and trust implications.
+    .minimum_zig_version = "0.17.0-dev.2234+80fe9b2b7",
+    .paths = .{
+        "build.zig",
+        "build.zig.zon",
+        "src",
+        // For example...
+        //"LICENSE",
+        //"README.md",
+    },
+}

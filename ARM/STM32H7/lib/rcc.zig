@@ -1,4 +1,25 @@
+const pwr = @import("pwr");
+const flash = @import("flash");
+
 const RCC_BASE: usize = 0x58024400;
+
+const PLL_MEDIUM_MIN_FREQUENCY = 150000000;
+const PLL_MEDIUM_MAX_FREQUENCY = 420000000;
+
+pub const PllCharacteristics = struct {
+    wide_min_frequency: usize,
+    wide_max_frequency: usize
+};
+
+pub const PllCharacteristicsH743 = PllCharacteristics{
+    .wide_min_frequency = 192000000,
+    .wide_max_frequency = 836000000
+};
+
+pub const PllCharacteristicsH755 = PllCharacteristics{
+    .wide_min_frequency = 192000000,
+    .wide_max_frequency = 960000000
+};
 
 pub const RccHsiDiv = enum(u2) {
     div1 = 0,
@@ -69,7 +90,7 @@ pub const RccCfgrMco = enum(u4) {
     pll3 = 11
 };
 
-pub const RccCfgrMco1Sel = enum(u3) {
+pub const RccCfgrMco1sel = enum(u3) {
     hsi = 0,
     csi = 1,
     hse = 2,
@@ -77,7 +98,7 @@ pub const RccCfgrMco1Sel = enum(u3) {
     hsi48 = 4
 };
 
-pub const RccCfgrMco2Sel = enum(u3) {
+pub const RccCfgrMco2sel = enum(u3) {
     sysck = 0,
     pll2 = 1,
     hse = 2,
@@ -96,9 +117,9 @@ pub const RccCfgr = bitpack struct(u32) {
     tmpre: bool = false,
     reserved: u2 = 0,
     mco1pre: u4 = 0,
-    mco1sel: RccCfgrMco1Sel = RccCfgrMco1Sel.hsi,
+    mco1sel: RccCfgrMco1sel = .hsi,
     mco2pre: u4 = 0,
-    mco2sel: RccCfgrMco2Sel = RccCfgrMco2Sel.sysck
+    mco2sel: RccCfgrMco2sel = .sysck
 };
 
 pub const RccD1CfgrPre = enum(u4) {
@@ -211,17 +232,205 @@ pub const RccPllDiv = extern struct {
     fracr: RccPllFracr
 };
 
+pub const RccCkpersel = enum(u2) {
+    hsi_ker = 0,
+    csi_ker = 1,
+    hse = 2,
+    off = 3
+};
+
+pub const RccCksel = enum(u2) {
+    rcc_hclk3 = 0,
+    pll1_q = 1,
+    pll2_r = 2,
+    per = 3
+};
+
 pub const RccD1Ccipr = bitpack struct(u32) {
-    fmcsel: u2 = 0,
+    fmcsel: RccCksel = .rcc_hclk3,
     reserved: u2 = 0,
-    qspisel: u2 = 0,
+    qspisel: RccCksel = .rcc_hclk3,
     reserved2: u2 = 0,
     dsisel: bool = false,
     reserved3: u7 = 0,
     sdmmcsel: bool = false,
     reserved4: u11 = 0,
-    ckpersel: u2 = 0,
+    ckpersel: RccCkpersel = .hsi_ker,
     reserved5: u2 = 0
+};
+
+pub const RccFdcansel = enum(u2) {
+    hse = 0,
+    pll1_q = 1,
+    pll2_q = 2,
+};
+
+pub const RccSpdifsel = enum(u2) {
+    pll1_q = 0,
+    pll2_r = 1,
+    pll3_r = 2,
+    hsi_ker = 3
+};
+
+pub const RccSpi45sel = enum(u3) {
+    apb_clock = 0,
+    pll2_q = 1,
+    pll3_q = 2,
+    hsi_ker = 3,
+    csi_ker = 4,
+    hse = 5
+};
+
+pub const RccSpi123sel = enum(u3) {
+    pll1_q = 0,
+    pll2_p = 1,
+    pll3_p = 2,
+    i2s_ckin = 3,
+    per = 4,
+};
+
+pub const RccD2Ccip1r = bitpack struct(u32) {
+    sai1sel: RccSpi123sel = .pll1_q,
+    reserved0: u3 = 0,
+    sai23sel: RccSpi123sel = .pll1_q,
+    reserved1: u3 = 0,
+    spi123sel: RccSpi123sel = .pll1_q,
+    reserved2: u1 = 0,
+    spi45sel: RccSpi45sel = .apb_clock,
+    reserved3: u1 = 0,
+    spdifsel: RccSpdifsel = .pll1_q,
+    reserved4: u2 = 0,
+    dfsdm1sel: bool = false,
+    reserved5: u3 = 0,
+    fdcansel: RccFdcansel = .hse,
+    reserved6: u1 = 0,
+    swpsel: bool = false,
+};
+
+pub const RccLptim1sel = enum(u3) {
+    pclk1 = 0,
+    pll2_p = 1,
+    pll3_r = 2,
+    lse = 3,
+    lsi = 4,
+    per = 5
+};
+
+pub const RccCecsel = enum(u2) {
+    lse = 0,
+    lsi = 1,
+    csi_ker = 2,
+    off = 3
+};
+
+pub const RccUsbsel = enum(u2) {
+    off = 0,
+    pll1_q = 1,
+    pll3_q = 2,
+    hsi48 = 3,
+};
+
+pub const RccI2csel = enum(u2) {
+    pclk1 = 0,
+    pll3_r = 1,
+    hsi_ker = 2,
+    csi_ker = 3
+};
+
+pub const RccRngsel = enum(u2) {
+    hsi8 = 0,
+    pll1_q = 1,
+    lse = 2,
+    lsi = 3
+};
+
+pub const RccUsart2sel = enum(u3) {
+    pclk2 = 0,
+    pll2_q = 1,
+    pll3_q = 2,
+    hsi_ker = 3,
+    csi_ker = 4,
+    lse = 5
+};
+
+pub const RccUsart1sel = enum(u3) {
+    pclk1 = 0,
+    pll2_q = 1,
+    pll3_q = 2,
+    hsi_ker = 3,
+    csi_ker = 4,
+    lse = 5
+};
+
+pub const RccD2Ccip2r = bitpack struct(u32) {
+    usart234578sel: RccUsart1sel = .pclk1,
+    usart16sel: RccUsart2sel = .pclk2,
+    reserved0: u2 = 0,
+    rngsel: RccRngsel = .hsi8,
+    reserved1: u2 = 0,
+    i2c123sel: RccI2csel = .pclk1,
+    reserved2: u6 = 0,
+    usbsel: RccUsbsel = .off,
+    cecsel: RccCecsel = .lse,
+    reserved3: u4 = 0,
+    lptim1sel: RccLptim1sel = .pclk1,
+    reserved4: u1 = 0,
+};
+
+pub const RccSpi6sel = enum(u3) {
+    pclk4 = 0,
+    pll2_q = 1,
+    pll3_q = 2,
+    hsi_ker = 3,
+    csi_ker = 4,
+    hse = 5
+};
+
+pub const RccAdcsel = enum(u2) {
+    pll2_p = 0,
+    pll3_r = 1,
+    per = 2,
+    off = 3
+};
+
+pub const RccLptimsel = enum(u3) {
+    pclk4 = 0,
+    pll2_p = 1,
+    pll3_r = 2,
+    lse = 3,
+    lsi = 4,
+    per = 5
+};
+
+pub const RccI2c4sel = enum(u2) {
+    pclk4 = 0,
+    pll3_r = 1,
+    hsi = 2,
+    csi = 3,
+};
+
+pub const RccLpuartsel = enum(u3) {
+    pclk_d3 = 0,
+    pll2_q = 1,
+    pll3_q = 2,
+    hsi_ker = 3,
+    csi_ker = 4,
+    lse = 5
+};
+
+pub const RccD3Ccipr = bitpack struct(u32) {
+    lpuart1sel: RccLpuartsel = .pclk_d3,
+    reserved0: u5 = 0,
+    i2c4sel: RccI2c4sel = .pclk4,
+    lptim2sel: RccLptimsel = .pclk4,
+    lptim345sel: RccLptimsel = .pclk4,
+    adcsel: RccAdcsel = .pll2_p,
+    reserved1: u3 = 0,
+    sai4asel: RccSpi123sel = .pll1_q,
+    sai4bsel: RccSpi123sel = .pll1_q,
+    reserved2: u1 = 0,
+    spi6sel: RccSpi6sel = .pclk4,
+    reserved3: u1 = 0,
 };
 
 pub const RccAhb3 = bitpack struct(u32) {
@@ -300,24 +509,256 @@ pub const RccAhb4 = bitpack struct(u32) {
     reserved5: u3 = 0
 };
 
+pub const RccApb3 = bitpack struct(u32) {
+    reserved0: u3 = 0,
+    ltdc: bool = false,
+    reserved1: u28 = 0,
+};
+
+pub const RccApb1l = bitpack struct(u32) {
+    tim2: bool = false,
+    tim3: bool = false,
+    tim4: bool = false,
+    tim5: bool = false,
+    tim6: bool = false,
+    tim7: bool = false,
+    tim12: bool = false,
+    tim13: bool = false,
+    tim14: bool = false,
+    lptim1: bool = false,
+    reserved0: u4 = 0,
+    spi2: bool = false,
+    spi3: bool = false,
+    spdifrx: bool = false,
+    usart2: bool = false,
+    usart3: bool = false,
+    uart4: bool = false,
+    uart5: bool = false,
+    i2c1: bool = false,
+    i2c2: bool = false,
+    i2c3: bool = false,
+    reserved1: u3 = 0,
+    hdmicec: bool = false,
+    reserved2: u1 = 0,
+    dac12: bool = false,
+    usart7: bool = false,
+    usart8: bool = false,
+};
+
+pub const RccApb1h = bitpack struct(u32) {
+    reserved0: u1 = 0,
+    crs: bool = false,
+    swp: bool = false,
+    reserved1: u1 = 0,
+    opamp: bool = false,
+    mdios: bool = false,
+    reserved2: u2 = 0,
+    fdcan: bool = false,
+    reserved3: u23 = 0,
+};
+
+pub const RccApb2 = bitpack struct(u32) {
+    tim1: bool = false,
+    tim8: bool = false,
+    reserved0: u2 = 0,
+    usart1: bool = false,
+    usart6: bool = false,
+    reserved1: u6 = 0,
+    spi1: bool = false,
+    spi4: bool = false,
+    reserved2: u2 = 0,
+    tim15: bool = false,
+    tim16: bool = false,
+    tim17: bool = false,
+    reserved3: u1 = 0,
+    spi5: bool = false,
+    reserved4: u1 = 0,
+    sai1: bool = false,
+    sai2: bool = false,
+    sai3: bool = false,
+    reserved5: u3 = 0,
+    dfsdm1: bool = false,
+    hrtim: bool = false,
+    reserved6: u2 = 0,
+};
+
+pub const RccApb4 = bitpack struct(u32) {
+    reserved0: u1 = 0,
+    syscfg: bool = false,
+    reserved1: u1 = 0,
+    lpuart1: bool = false,
+    reserved2: u1 = 0,
+    spi6: bool = false,
+    reserved3: u1 = 0,
+    i2c4: bool = false,
+    reserved4: u1 = 0,
+    lptim2: bool = false,
+    lptim3: bool = false,
+    lptim4: bool = false,
+    lptim5: bool = false,
+    reserved5: u1 = 0,
+    comp12: bool = false,
+    vref: bool = false,
+    reserved6: u5 = 0,
+    sai4: bool = false,
+    reserved7: u10 = 0,
+};
+
 pub const RccBus = extern struct {
     ahb3: RccAhb3,
     ahb1: RccAhb1,
     ahb2: RccAhb2,
     ahb4: RccAhb4,
-    apb3: u32,
-    apb1l: u32,
-    apb1h: u32,
-    apb2: u32,
-    apb4: u32
+    apb3: RccApb3,
+    apb1l: RccApb1l,
+    apb1h: RccApb1h,
+    apb2: RccApb2,
+    apb4: RccApb4
+};
+
+pub const RccRsr = bitpack struct(u32) {
+    reserved0: u16 = 0,
+    rmvf: bool = false,
+    cpurstf: bool = false,
+    reserved1: u1 = 0,
+    d1rstf: bool = false,
+    d2rstf: bool = false,
+    borrstf: bool = false,
+    pinrstf: bool = false,
+    porrstf: bool = false,
+    sftrstf: bool = false,
+    reserved2: u1 = 0,
+    iwdg1rstf: bool = false,
+    reserved3: u1 = 0,
+    wwdg1rstf: bool = false,
+    reserved4: u1 = 0,
+    lpwrrstf: bool = false,
+    reserved5: u1 = 0,
 };
 
 pub const RccEnr = extern struct {
-    rsr: u32,
+    rsr: RccRsr,
     hp: RccBus,
     reserved: u32,
     lp: RccBus,
     reserved2: [4]u32
+};
+
+pub const RccCir = bitpack struct(u32) {
+    lsirdy: bool = false,
+    lserdy: bool = false,
+    hsirdy: bool = false,
+    hserdy: bool = false,
+    csirdy: bool = false,
+    rc48rdy: bool = false,
+    pll1rdy: bool = false,
+    pll2rdy: bool = false,
+    pll3rdy: bool = false,
+    lsecss: bool = false,
+    hsecss: bool = false,
+    reserved0: u21 = 0,
+};
+
+pub const RccLseDrv = enum(u2) {
+    low = 0,
+    medium_low = 1,
+    medium_high = 2,
+    high = 3
+};
+
+pub const RccRtcSrc = enum(u2) {
+    off = 0,
+    lse = 1,
+    lsi = 2,
+    hse = 3
+};
+
+pub const RccBdcr = bitpack struct(u32) {
+    lseon: bool = false,
+    lserdy: bool = false,
+    lsebyp: bool = false,
+    lsedrv: RccLseDrv = .low,
+    lsecsson: bool = false,
+    lsecssd: bool = false,
+    reserved0: u1 = 0,
+    rtcsrc: RccRtcSrc = .off,
+    reserved1: u5 = 0,
+    rtcen: bool = false,
+    vswrst: bool = false,
+    reserved2: u15 = 0,
+};
+
+pub const RccCsr = bitpack struct(u32) {
+    lsion: bool = false,
+    lsirdy: bool = false,
+    reserved0: u30 = 0,
+};
+
+pub const RccGcr = bitpack struct(u32) {
+    ww1rsc: bool = false,
+    reserved0: u31 = 0,
+};
+
+pub const RccD3Amr = bitpack struct(u32) {
+    bdmaamen: bool = false,
+    reserved0: u2 = 0,
+    lpuart1amen: bool = false,
+    reserved1: u1 = 0,
+    spi6amen: bool = false,
+    reserved2: u1 = 0,
+    i2c4amen: bool = false,
+    reserved3: u1 = 0,
+    lptim2amen: bool = false,
+    lptim3amen: bool = false,
+    lptim4amen: bool = false,
+    lptim5amen: bool = false,
+    reserved4: u1 = 0,
+    comp12amen: bool = false,
+    vrefamen: bool = false,
+    rtcamen: bool = false,
+    reserved5: u2 = 0,
+    crcamen: bool = false,
+    reserved6: u1 = 0,
+    sai4amen: bool = false,
+    reserved7: u2 = 0,
+    adc3amen: bool = false,
+    reserved8: u3 = 0,
+    bkpsramamen: bool = false,
+    sram4amen: bool = false,
+    reserved9: u2 = 0,
+};
+
+pub const PllInit = struct {
+    hse_frequency: usize = 8000000,
+    pllm: u6 = 1,
+    pllp_frequency: usize = 0,
+    pllq_frequency: usize = 0,
+    pllr_frequency: usize = 0,
+    pll_characteristics: PllCharacteristics = PllCharacteristicsH743
+};
+
+pub const RccInit = struct {
+    pll1_init: PllInit = .{
+        .pllp_frequency = 48000000,
+        .pllq_frequency = 48000000
+    },
+    hsebypass: bool = false,
+    hpre: RccD1CfgrPre = .off,
+    ppre1: RccCfgrPpre = .off,
+    ppre2: RccCfgrPpre = .off,
+    ppre3: RccCfgrPpre = .off
+};
+
+pub const RccError = error{
+    InvalidConfig,
+    InvalidPllm,
+    PllFrequencyError
+};
+
+pub const RccPll = enum(usize) {
+    pll1 = 0,
+    pll2 = 1,
+    pll3 = 2
 };
 
 pub const Rcc = extern struct {
@@ -336,24 +777,251 @@ pub const Rcc = extern struct {
     plldiv: [3]RccPllDiv,
     reserved3: u32,
     d1ccipr: RccD1Ccipr,
-    d2ccip1r: u32,
-    d2ccip2r: u32,
-    d3ccipr: u32,
+    d2ccip1r: RccD2Ccip1r,
+    d2ccip2r: RccD2Ccip2r,
+    d3ccipr: RccD3Ccipr,
     reserved4: u32,
-    cier: u32,
-    cifr: u32,
-    cicr: u32,
+    cier: RccCir,
+    cifr: RccCir,
+    cicr: RccCir,
     reserved5: u32,
-    bdcr: u32,
-    csr: u32,
+    bdcr: RccBdcr,
+    csr: RccCsr,
     reserved6: u32,
     rstr: RccBus,
-    gcr: u32,
+    gcr: RccGcr,
     reserved7: u32,
-    d3amr: u32,
+    d3amr: RccD3Amr,
     reserved8: [9]u32,
     enr: [3]RccEnr
 };
+
+pub fn lsiOn() void {
+    rcc.bdcr.lsion = true;
+    while (!rcc.bdcr.lsirdy) {
+        asm volatile("nop");
+    }
+}
+
+pub fn lseOn(drv: RccLseDrv) void {
+    rcc.bdcr.lsedrv = drv;
+    rcc.bdcr.lseon = true;
+    while (!rcc.bdcr.lserdy) {
+        asm volatile("nop");
+    }
+}
+
+pub fn hsi48On() void {
+    rcc.cr.hsi48on = true;
+    while (!rcc.cr.hsi48rdy) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn hseOn(hsebyp: bool) void {
+    rcc.cr.hsebyp = hsebyp;
+    rcc.cr.hseon = true;
+    while (!rcc.cr.hserdy) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn pllOn(pll: RccPll) void {
+    switch (pll) {
+        .pll1 => {
+            rcc.cr.pll1on = true;
+            while (!rcc.cr.pll1rdy) {
+                asm volatile ("nop");
+            }
+        },
+        .pll2 => {
+            rcc.cr.pll2on = true;
+            while (!rcc.cr.pll2rdy) {
+                asm volatile ("nop");
+            }
+        },
+        .pll3 => {
+            rcc.cr.pll3on = true;
+            while (!rcc.cr.pll3rdy) {
+                asm volatile ("nop");
+            }
+        }
+    }
+}
+
+pub fn clockSwitch(sw: RccCfgrSw) void {
+    rcc.cfgr1.sw = sw;
+    while (rcc.cfgr1.sws != sw) {
+        asm volatile ("nop");
+    }
+}
+
+pub fn pllInit(pll: RccPll, config: *const PllInit) RccError!void {
+    if (config.hse_frequency == 0 or config.pllm == 0 or
+        (config.pllp_frequency == 0 and config.pllq_frequency == 0 and config.pllr_frequency == 0))
+        return RccError.InvalidConfig;
+
+    const refclk = config.hse_frequency / config.pllm;
+    if (refclk < 1000000 or refclk > 16000000)
+        return RccError.InvalidPllm;
+
+    const medium_vco_frequency_range = refclk < 2000000;
+
+    var pll_min_frequency: usize = undefined;
+    var pll_max_frequency: usize = undefined;
+    if (medium_vco_frequency_range) {
+        pll_min_frequency = PLL_MEDIUM_MIN_FREQUENCY;
+        pll_max_frequency = PLL_MEDIUM_MAX_FREQUENCY;
+    }
+    else {
+        pll_min_frequency = config.pll_characteristics.wide_min_frequency;
+        pll_max_frequency = config.pll_characteristics.wide_max_frequency;
+    }
+
+    var plln = pll_min_frequency / refclk + 1;
+    var pll_frequency = refclk * plln;
+    var pllp: usize = 1;
+    var pllq: usize = 1;
+    var pllr: usize = 1;
+    while (pll_frequency <= pll_max_frequency) {
+        if ((config.pllp_frequency == 0 or pll_frequency % config.pllp_frequency == 0) and
+            (config.pllq_frequency == 0 or pll_frequency % config.pllq_frequency == 0) and
+            (config.pllr_frequency == 0 or pll_frequency % config.pllr_frequency == 0)) {
+            if (config.pllq_frequency != 0)
+                pllq = pll_frequency / config.pllq_frequency;
+            if (config.pllr_frequency != 0)
+                pllr = pll_frequency / config.pllr_frequency;
+            if (config.pllp_frequency != 0) {
+                pllp = pll_frequency / config.pllp_frequency;
+                if (pllp != 0 and pllp & 1 == 0)
+                    break;
+            } else {
+                break;
+            }
+        }
+        pll_frequency += refclk;
+        plln += 1;
+    }
+    if (pll_frequency > pll_max_frequency)
+        return RccError.PllFrequencyError;
+
+    var pll_clock_range: RccPllRge = undefined;
+    if (refclk < 2000000) {
+        pll_clock_range = ._1to2;
+    } else if (refclk < 4000000) {
+        pll_clock_range = ._2to4;
+    } else if (refclk < 8000000) {
+        pll_clock_range = ._4to8;
+    } else {
+        pll_clock_range = ._8to16;
+    }
+
+    const pllno = @backingInt(pll);
+    rcc.pllcfgr[pllno] = RccPllCfgr{
+        .src = .hse,
+        .pen = config.pllp_frequency != 0,
+        .qen = config.pllq_frequency != 0,
+        .ren = config.pllr_frequency != 0,
+        .vcosel = medium_vco_frequency_range,
+        .rge = pll_clock_range,
+        .m = config.pllm
+    };
+
+    rcc.plldiv[pllno].divr = RccPllDivr{
+        .divn = @truncate(plln - 1),
+        .divp = @truncate(pllp - 1),
+        .divq = @truncate(pllq - 1),
+        .divr = @truncate(pllr - 1)
+    };
+
+    pllOn(pll);
+}
+
+pub fn init(config: *const RccInit) RccError!void {
+    if (config.pll1_init.hse_frequency == 0 or config.pll1_init.pllm == 0 or config.pll1_init.pllp_frequency == 0)
+        return RccError.InvalidConfig;
+
+    hseOn(config.hsebypass);
+
+    const hclk_frequency = config.pll1_init.pllp_frequency / config.hpre.toInt();
+
+    var flash_latency: u4 = 0;
+    if (hclk_frequency > 100000000)
+    {
+        if (hclk_frequency <= 150000000) {
+            pwr.setVos(.scale2);
+            flash_latency = calculateFlashLatencyVos2(hclk_frequency);
+        }
+        else if (hclk_frequency <= 200000000) {
+            pwr.setVos(.scale1);
+            flash_latency = calculateFlashLatencyVos1(hclk_frequency);
+        }
+        else {
+            pwr.setVos(.scale0);
+            flash_latency = calculateFlashLatencyVos0(hclk_frequency);
+        }
+    }
+    else {
+        pwr.setVos(.scale3);
+        flash_latency = calculateFlashLatencyVos3(hclk_frequency);
+    }
+
+    rcc.d1cfgr = RccD1Cfgr{
+        .hpre = config.hpre,
+        .ppre1 = config.ppre1,
+        .ppre2 = config.ppre2,
+        .ppre3 = config.ppre3
+    };
+
+    try pllInit(.pll1, &config.pll1_init);
+
+    const wrhighfreq: u2 = @truncate(flash_latency / 2);
+    flash.flash.acr = flash.FlashAcr{
+        .prften = true,
+        .wrhighfreq = wrhighfreq,
+        .latency = flash_latency
+    };
+
+    clockSwitch(.pll1);
+}
+
+pub fn getResetCause() []const u8 {
+    const rsr = rcc.rsr;
+    rcc.rsr.rmvf = true; // Clear reset flags after reading
+    if (rsr.lpwrrstf) return "Low Power Reset";
+    if (rsr.wwdgrstf) return "WWDG Reset";
+    if (rsr.iwdgrstf) return "IWDG Reset";
+    if (rsr.sftrstf) return "Software Reset";
+    if (rsr.borrstf) return "BOR Reset";
+    if (rsr.pinrstf) return "PIN Reset";
+    return "Unknown Reset Cause";
+}
+
+//pub fn enableUsbClock(source: RccUsbsel) void {
+//    rcc.ccipr4.usbsel = source;
+//    rcc.hpenr.apb2.usbfsen = true;
+//}
+
+pub fn backupDomainReset() void {
+    rcc.bdcr.vswrst = true;
+    rcc.bdcr.vswrst = false;
+}
+
+fn calculateFlashLatencyVos3(hclk: usize) u4 {
+  return @truncate((hclk - 1) / 20000000);
+}
+
+fn calculateFlashLatencyVos2(hclk: usize) u4 {
+  return @truncate((hclk - 1) / 30000000);
+}
+
+fn calculateFlashLatencyVos1(hclk: usize) u4 {
+  return @truncate((hclk - 1) / 34000000);
+}
+
+fn calculateFlashLatencyVos0(hclk: usize) u4 {
+  return @truncate((hclk - 1) / 42000000);
+}
 
 pub const rcc: *volatile Rcc = @ptrFromInt(RCC_BASE);
 

@@ -1,73 +1,21 @@
 const BDMA_BASE = 0x58025400;
 
-pub const BdmaIsr = bitpack struct(u32) {
-    gif1: bool,
-    tcif1: bool,
-    htif1: bool,
-    teif1: bool,
-    gif2: bool,
-    tcif2: bool,
-    htif2: bool,
-    teif2: bool,
-    gif3: bool,
-    tcif3: bool,
-    htif3: bool,
-    teif3: bool,
-    gif4: bool,
-    tcif4: bool,
-    htif4: bool,
-    teif4: bool,
-    gif5: bool,
-    tcif5: bool,
-    htif5: bool,
-    teif5: bool,
-    gif6: bool,
-    tcif6: bool,
-    htif6: bool,
-    teif6: bool,
-    gif7: bool,
-    tcif7: bool,
-    htif7: bool,
-    teif7: bool,
-    gif8: bool,
-    tcif8: bool,
-    htif8: bool,
-    teif8: bool,
+pub const Bdmaf = bitpack struct(u4) {
+    gif: bool = false,
+    tcif: bool = false,
+    htif: bool = false,
+    teif: bool = false,
 };
 
-pub const BdmaIfcr = bitpack struct(u32) {
-    cgif1: bool = false,
-    ctcif1: bool = false,
-    chtif1: bool = false,
-    cteif1: bool = false,
-    cgif2: bool = false,
-    ctcif2: bool = false,
-    chtif2: bool = false,
-    cteif2: bool = false,
-    cgif3: bool = false,
-    ctcif3: bool = false,
-    chtif3: bool = false,
-    cteif3: bool = false,
-    cgif4: bool = false,
-    ctcif4: bool = false,
-    chtif4: bool = false,
-    cteif4: bool = false,
-    cgif5: bool = false,
-    ctcif5: bool = false,
-    chtif5: bool = false,
-    cteif5: bool = false,
-    cgif6: bool = false,
-    ctcif6: bool = false,
-    chtif6: bool = false,
-    cteif6: bool = false,
-    cgif7: bool = false,
-    ctcif7: bool = false,
-    chtif7: bool = false,
-    cteif7: bool = false,
-    cgif8: bool = false,
-    ctcif8: bool = false,
-    chtif8: bool = false,
-    cteif8: bool = false,
+pub const BdmaIr = bitpack struct(u32) {
+    ch1: Bdmaf = Bdmaf{},
+    ch2: Bdmaf = Bdmaf{},
+    ch3: Bdmaf = Bdmaf{},
+    ch4: Bdmaf = Bdmaf{},
+    ch5: Bdmaf = Bdmaf{},
+    ch6: Bdmaf = Bdmaf{},
+    ch7: Bdmaf = Bdmaf{},
+    ch8: Bdmaf = Bdmaf{},
 };
 
 pub const BdmaPrio = enum(u2) {
@@ -108,8 +56,8 @@ pub const BdmaChannel = extern struct {
 };
 
 pub const Bdma = extern struct {
-    isr: BdmaIsr,
-    ifcr: BdmaIfcr,
+    isr: BdmaIr,
+    ifcr: BdmaIr,
     ch: [8]BdmaChannel
 };
 
