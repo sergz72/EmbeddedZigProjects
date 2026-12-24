@@ -1,4 +1,6 @@
 pub const IRC32K_FREQUENCY = 32000;
+pub const OS_CONTEXT_SIZE = 120;
+pub const OS_CONTEXT_PC_OFFSET = 0;
 
 pub const Cpu = struct {
     current_frequency: usize,

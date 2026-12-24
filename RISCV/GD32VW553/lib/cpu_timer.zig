@@ -5,6 +5,7 @@ const interrupts = @import("interrupts");
 const CPU_TIMER_BASE = 0xD1000000;
 
 var p_us: u64 = undefined;
+var p_ms: u64 = undefined;
 var p_loop_us: usize = undefined;
 var timer_interrupt: bool = undefined;
 
@@ -75,6 +76,7 @@ pub fn getTime() u64 {
 }
 
 pub fn delayInit() void {
+    p_ms = cpu.cpu.current_frequency / 4000;
     p_loop_us = cpu.cpu.current_frequency / 1000000;
     p_us = p_loop_us >> 2;
 }
@@ -99,6 +101,20 @@ pub fn delayLoopus(us: usize) void {
     const n = p_loop_us * us;
     for (0..n) |_| {
         asm volatile("nop");
+    }
+}
+
+pub fn getTimems() u64 {
+    return getTime() / p_ms;
+}
+
+pub fn sleepmsUntil(to: u64) void {
+    timer_interrupt = false;
+    const end = to * p_ms;
+    setCompareValue(CpuTime{ .time64 = end });
+    eclic.enableIrq(interrupts.Interrupt.CLIC_INT_TMR);
+    while (!timer_interrupt) {
+        asm volatile ("wfi");
     }
 }
 

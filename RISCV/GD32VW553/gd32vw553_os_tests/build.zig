@@ -1,0 +1,214 @@
+const std = @import("std");
+const rv = std.Target.riscv;
+
+pub fn build(b: *std.Build) !void {
+    const target = b.resolveTargetQuery(.{
+        .cpu_arch = .riscv32,
+        .os_tag = .freestanding,
+        .abi = .eabi,
+        .cpu_model = .{ .explicit = &rv.cpu.rv32imafdc },
+        .cpu_features_add = rv.featureSet(&.{ .i, .m, .a, .c, .f, .d, .zicsr, .zifencei, .zba, .zbb, .zbc, .zbs }),
+    });
+
+    const optimize = b.standardOptimizeOption(.{});
+
+    const cpu = b.addModule("cpu", .{
+        .root_source_file = b.path("../lib/cpu.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const gpio = b.addModule("gpio", .{
+        .root_source_file = b.path("../lib/gpio.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const handlers = b.addModule("handlers", .{
+        .root_source_file = b.path("../lib/handlers.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const interrupts = b.addModule("interrupts", .{
+        .root_source_file = b.path("../lib/interrupts.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const eclic = b.addModule("eclic", .{
+        .root_source_file = b.path("../lib/eclic.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "interrupts", .module = interrupts },
+        },
+    });
+
+    const rcu = b.addModule("rcu", .{
+        .root_source_file = b.path("../lib/rcu.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu },
+        },
+    });
+
+    const csrs = b.addModule("csrs", .{
+        .root_source_file = b.path("../lib/csrs.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usart = b.addModule("usart", .{
+        .root_source_file = b.path("../lib/usart.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "interrupts", .module = interrupts },
+        },
+    });
+
+    const fwdgt = b.addModule("fwdgt", .{
+        .root_source_file = b.path("../lib/fwdgt.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu }
+        },
+    });
+
+    const cpu_timer = b.addModule("cpu_timer", .{
+        .root_source_file = b.path("../lib/cpu_timer.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "eclic", .module = eclic },
+            .{ .name = "cpu", .module = cpu },
+        },
+    });
+
+    const usart_writer = b.addModule("usart_writer", .{
+        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const board = b.addModule("board", .{
+        .root_source_file = b.path("../lib/board_aliexpress.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "handlers", .module = handlers },
+            .{ .name = "eclic", .module = eclic },
+            .{ .name = "csrs", .module = csrs },
+            .{ .name = "rcu", .module = rcu },
+            .{ .name = "usart", .module = usart },
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "usart_writer", .module = usart_writer },
+            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "cpu_timer", .module = cpu_timer },
+        }
+    });
+
+    const allocator = b.addModule("allocator", .{
+        .root_source_file = b.path("../../lib/fb_allocator.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const shell = b.addModule("shell", .{
+        .root_source_file = b.path("../../../common_lib/shell.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const os = b.addModule("os", .{
+        .root_source_file = b.path("../../../common_lib/os/os.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu },
+        },
+    });
+
+    const hal = b.addModule("hal", .{
+        .root_source_file = b.path("src/hal.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "eclic", .module = eclic },
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "board", .module = board },
+            .{ .name = "rcu", .module = rcu },
+            .{ .name = "cpu_timer", .module = cpu_timer },
+            .{ .name = "shell", .module = shell },
+            .{ .name = "fwdgt", .module = fwdgt },
+        }
+    });
+
+    const system_commands = b.addModule("system_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/system_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "allocator", .module = allocator },
+            .{ .name = "hal", .module = hal },
+        }
+    });
+
+    const riscv_exe = b.addExecutable(.{
+        .name = "gd32vw553_os_tests.elf",
+        .root_module = b.createModule(.{
+            .root_source_file = b.path("src/main.zig"),
+            .target = target,
+            .optimize = optimize,
+            .imports = &.{
+                .{ .name = "board", .module = board },
+                .{ .name = "hal", .module = hal },
+                .{ .name = "shell", .module = shell },
+                .{ .name = "allocator", .module = allocator },
+                .{ .name = "usart_writer", .module = usart_writer },
+                .{ .name = "system_commands", .module = system_commands },
+                .{ .name = "cpu_timer", .module = cpu_timer },
+                .{ .name = "os", .module = os }
+            },
+        }),
+    });
+
+    riscv_exe.link_gc_sections = true;
+    riscv_exe.function_sections = true;
+    riscv_exe.data_sections = true;
+    //riscv_exe.lto = .full;                     // Whole-program optimization & inlining
+
+    riscv_exe.root_module.addAssemblyFile(b.path("../start.S"));
+    riscv_exe.root_module.addAssemblyFile(b.path("../entry.S"));
+    riscv_exe.root_module.addAssemblyFile(b.path("../../lib/os_delay.S"));
+
+    riscv_exe.setLinkerScript(b.path("../GD32VW553xM.lds"));
+
+    b.installArtifact(riscv_exe);
+
+    const riscv_size_report = b.addSystemCommand(&.{ "llvm-size-22" });
+    riscv_size_report.addArtifactArg(riscv_exe);
+
+    b.getInstallStep().dependOn(&riscv_size_report.step);
+}

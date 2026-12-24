@@ -9,7 +9,8 @@ const Task = extern struct {
 
 var tasks: [16]Task = undefined;
 var next_task: usize = undefined;
-pub var current_task: [*]Task = undefined;
+export var current_task: *Task = undefined;
+var current_task_id: usize = undefined;
 var get_time: *const fn() u64 = undefined;
 var sleep_until: *const fn(u64) void = undefined;
 
@@ -18,12 +19,13 @@ pub extern fn osDelay(delay_ms: usize) callconv(.c) void;
 pub fn init(get_time_func: *const fn() u64, sleep_until_func: *const fn(u64) void) void {
     get_time = get_time_func;
     sleep_until = sleep_until_func;
-    tasks[0].sleep_to = 0;
     current_task = &tasks[0];
+    current_task.sleep_to = 0;
+    current_task_id = 0;
     next_task = 1;
 }
 
-pub fn createTask(stack_size: usize, allocator: std.mem.Allocator) error{OutOfMemory,NoFreeTasks,InvalidSize}!void {
+pub fn createTask(stack_size: usize, allocator: std.mem.Allocator, handler: *const fn() void) error{OutOfMemory,NoFreeTasks,InvalidSize}!void {
     @setRuntimeSafety(false);
     if (stack_size < 4096 or stack_size & 3 != 0) return error.InvalidSize;
     if (next_task >= tasks.len) return error.NoFreeTasks;
@@ -33,6 +35,8 @@ pub fn createTask(stack_size: usize, allocator: std.mem.Allocator) error{OutOfMe
     t.sp = stack_top - cpu.OS_CONTEXT_SIZE;
     t.sleep_to = 0;
     next_task += 1;
+    const pcp: *usize = @ptrFromInt(t.sp + cpu.OS_CONTEXT_PC_OFFSET);
+    pcp.* = @intFromPtr(handler);
 }
 
 export fn taskSwitch(delay_ms: usize) callconv(.c) void {
@@ -40,21 +44,26 @@ export fn taskSwitch(delay_ms: usize) callconv(.c) void {
     const time = get_time();
     var min_time = time + delay_ms;
     var min_time_task = current_task;
+    var min_time_task_id = current_task_id;
     current_task.sleep_to = min_time;
-    var ct = current_task;
+    var ct = current_task_id;
     while (true) {
         ct += 1;
-        if (ct >= &tasks[next_task]) ct = &tasks[0];
-        if (ct == current_task) break;
-        if (ct.sleep_to <= time) {
-            current_task = ct;
+        if (ct >= next_task) ct = 0;
+        if (ct == current_task_id) break;
+        const ctask = &tasks[ct];
+        if (ctask.sleep_to <= time) {
+            current_task_id = ct;
+            current_task = ctask;
             return;
         }
-        if (ct.sleep_to < min_time) {
-            min_time = ct.sleep_to;
-            min_time_task = ct;
+        if (ctask.sleep_to < min_time) {
+            min_time = ctask.sleep_to;
+            min_time_task = ctask;
+            min_time_task_id = ct;
         }
     }
     sleep_until(min_time);
     current_task = min_time_task;
+    current_task_id = min_time_task_id;
 }

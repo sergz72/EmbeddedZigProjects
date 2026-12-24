@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "OpenOCD",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/zig-out/bin/gd32vw553_tests.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "servertype": "openocd",
+            "serverpath": "/opt/openocd/openocd_riscv/bin/openocd",
+            "gdbPath": "/opt2/riscv-gcc/bin/riscv32-unknown-elf-gdb",
+            "configFiles": [
+                "${workspaceFolder}/../openocd_gdlink.cfg"
+            ],
+            "svdFile": "${workspaceFolder}/../GD32VW553x.svd",
+        }
+    ]
+}
