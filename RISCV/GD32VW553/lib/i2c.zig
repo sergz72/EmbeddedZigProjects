@@ -1,17 +1,8 @@
+const struct_modify = @import("struct_modify");
 const cpu = @import("cpu");
 
 const I2C0_BASE = 0x40005400;
 const I2C1_BASE = 0x40005800;
-
-pub const I2cError = error {
-    TimeoutWaitNotBusy,
-    TimeoutWaitMasterModeSelect,
-    TimeoutWaitMasterTransmitterModeSelected,
-    TimeoutWaitMasterReceiverModeSelected,
-    TimeoutWaitTxe,
-    TimeoutWaitRxne,
-    TimeoutWaitMasterByteTransitted
-};
 
 pub const I2cCtl0 = bitpack struct(u32) {
     i2cen: bool = false,
@@ -131,6 +122,19 @@ pub const I2cCtl2 = bitpack struct(u32) {
     reserved1: u16 = 0,
 };
 
+pub const I2cError = error {
+    TimeoutWaitStopf,
+    TimeoutWaitTxis,
+    TimeoutWaitRxne,
+    TimeoutWaitNotBusy,
+    TimeoutWaitTc,
+    AcknowledgeFailure,
+    UnsupportedSpeed,
+    InvalidClock,
+    NoValidTiming,
+    DataIsTooLarge
+};
+
 pub const I2c = extern struct {
     ctl0: I2cCtl0,
     ctl1: I2cCtl1,
@@ -146,70 +150,25 @@ pub const I2c = extern struct {
     reserved0: [25]u32,
     ctl2: I2cCtl2,
 
-    pub fn initMaster(self: *volatile I2c, speed: usize) void {
-        self.ctl0 = .{};
-        var freq = cpu.cpu.apb1_frequency / 1000000;
-        if (freq < 2) {
-            freq = 2;
-        } else if (freq > 72) {
-            freq = 72;
-        }
-        self.ctl1 = .{.i2cclk = @truncate(freq)};
-        if (speed <= 100000) {
-            self.rt = .{.risetime = @truncate(freq+1)};
-            var ccr = cpu.cpu.apb1_frequency / (speed << 1);
-            if (ccr < 4)
-                ccr = 4;
-            self.ckcfg = .{.clkc = @truncate(ccr)};
-        } else {
-            var ccr = cpu.cpu.apb1_frequency / (speed * 3);
-            if (ccr == 0)
-                ccr = 1;
-            self.rt = .{.risetime = @truncate(freq * 3 / 10 + 1)};
-            self.ckcfg = .{.clkc = @truncate(ccr), .fast = true};
-        }
-        self.ctl0 = .{.i2cen = true};
+    pub inline fn enable(self: *volatile I2c) void {
+        self.ctl0.i2cen = true;
     }
 
-    fn checkNotBusy(self: *volatile I2c) bool {
-        return !self.stat1.i2cbsy;
+    pub inline fn disable(self: *volatile I2c) void {
+        self.ctl0.i2cen = false;
     }
 
-    fn checkTxe(self: *volatile I2c) bool {
-        return self.stat0.tbe;
+    pub fn initMaster(self: *volatile I2c, speed: usize) I2cError!void {
+        self.timing = try calcTimingr(speed);
+        self.ctl1 = I2cCtl1{.nacken = true, .autoend = true};
+        self.ctl0.i2cen = true;
     }
 
-    fn checkRxne(self: *volatile I2c) bool {
-        return self.stat0.rbne;
-    }
-
-    fn checkMasterModeSelect(self: *volatile I2c) bool {
-        const s1 = self.stat0;
-        const s2 = self.stat1;
-        return s1.sbsend and s2.i2cbsy and s2.master;
-    }
-
-    fn checkMasterTransmitterModeSelected(self: *volatile I2c) bool {
-        const s1 = self.stat0;
-        const s2 = self.stat1;
-        return s1.addsend and s1.tbe and s2.i2cbsy and s2.master and s2.tr;
-    }
-
-    fn checkMasterReceiverModeSelected(self: *volatile I2c) bool {
-        const s1 = self.stat0;
-        const s2 = self.stat1;
-        return s1.addsend and s2.i2cbsy and s2.master;
-    }
-
-    fn checkMasterByteTransmitted(self: *volatile I2c) bool {
-        const s1 = self.stat0;
-        const s2 = self.stat1;
-        return s1.btc and s1.tbe and s2.i2cbsy and s2.master and s2.tr;
-    }
-
-    fn waitEvent(self: *volatile I2c, event_fn: *const fn(*volatile I2c) bool, timeout: usize) bool {
+    fn waitEvent(self: *volatile I2c, event_fn: *const fn(*volatile I2c) bool, timeout: usize, check_af: bool) I2cError!bool {
         var t = timeout;
         while (t != 0) {
+            if (check_af and self.isAcknowledgeFailed(timeout))
+                return I2cError.AcknowledgeFailure;
             if (event_fn(self))
                 break;
             t -= 1;
@@ -217,96 +176,250 @@ pub const I2c = extern struct {
         return t != 0;
     }
 
-    fn waitEventOrStop(self: *volatile I2c, event_fn: *const fn(*volatile I2c) bool, timeout: usize) bool {
-        var t = timeout;
-        while (t != 0) {
-            if (event_fn(self))
-                break;
-            t -= 1;
-        }
-        if (t == 0) {
-            self.ctl0.stop = true;
-        }
-        return t != 0;
+    fn flushTxdr(self: *volatile I2c) void {
+        // If a pending TXIS flag is set
+        // Write a dummy data in TXDR to clear it
+        if(self.stat.ti)
+            self.tdata = 0;
+
+        // Flush TX register if not empty
+        if (!self.stat.tbe)
+            self.stat.tbe = true;
     }
 
-    fn sendAddress(self: *volatile I2c, address: u10, timeout: usize, transmitter_mode: bool, check_not_busy: bool) I2cError!void {
-        if (check_not_busy) {
-            // wait until bus is free
-            if (!self.waitEvent(checkNotBusy, timeout))
-                return I2cError.TimeoutWaitNotBusy;
-        }
-
-        // generating start
-        self.ctl0.start = true;
-
-
-        if (!self.waitEvent(checkMasterModeSelect, timeout))
-            return I2cError.TimeoutWaitMasterModeSelect;
-
-        // sending address
-        var addr = address << 1;
-        if (!transmitter_mode)
-            addr |= 1;
-        self.data = addr;
-
-        // waiting until transmitter/receiver flag is set
-        if (transmitter_mode) {
-            if (!self.waitEventOrStop(checkMasterTransmitterModeSelected, timeout))
-                return I2cError.TimeoutWaitMasterTransmitterModeSelected;
-        } else {
-            if (!self.waitEventOrStop(checkMasterReceiverModeSelected, timeout))
-                return I2cError.TimeoutWaitMasterReceiverModeSelected;
-        }
+    fn resetCtl1(self: *volatile I2c) void {
+        struct_modify.struct_modify(&self.ctl1, .{
+            .saddress = 0,
+            .bytenum = 0,
+            .trdir = false,
+            .reload = false,
+            .head10r = false
+        });
     }
 
-    fn sendData(self: *volatile I2c, data: []const u8, timeout: usize) I2cError!void {
-        for (data) |d| {
-            if (!self.waitEventOrStop(checkTxe, timeout))
-                return I2cError.TimeoutWaitTxe;
-            self.data = d;
-            if (!self.waitEventOrStop(checkMasterByteTransmitted, timeout))
-                return I2cError.TimeoutWaitMasterByteTransitted;
-        }
+    inline fn clearNackStopFlags(self: *volatile I2c) void {
+        self.statc = I2cStatc{.nackc = true, .stpdetc = true};
     }
 
-    fn receiveData(self: *volatile I2c, data: []u8, timeout: usize) I2cError!void {
-        for (0..data.len) |idx| {
-            if (idx == data.len - 1)
-                self.ctl0.acken = false;
-            if (!self.waitEventOrStop(checkRxne, timeout))
-                return I2cError.TimeoutWaitRxne;
-            data[idx] = @truncate(self.data);
+    fn isAcknowledgeFailed(self: *volatile I2c, timeout: usize) bool {
+        if (self.stat.nack) {
+            var t = timeout;
+            while (t != 0) {
+                if (self.stat.stpdet)
+                    break;
+                t -= 1;
+            }
+            if (t == 0) {
+                return true;
+            }
+            self.clearNackStopFlags();
+            self.flushTxdr();
+            self.resetCtl1();
+            return true;
+        }
+        return false;
+    }
+
+    fn transferConfig(self: *volatile I2c, dev_address: u10, size: u8, rd_wrn: bool, autoend: bool, start: bool, reload: bool) void {
+        var ctl1 = self.ctl1;
+        ctl1.saddress = dev_address << 1;
+        ctl1.bytenum = size;
+        ctl1.trdir = rd_wrn;
+        ctl1.autoend = autoend;
+        ctl1.reload = reload;
+        ctl1.start = start;
+        ctl1.stop = false;
+        self.ctl1 = ctl1;
+    }
+
+    fn waitNotBusy(self: *volatile I2c, timeout: usize) I2cError!void {
+        if (!try self.waitEvent(checkNotBusy, timeout, false)) {
+            return I2cError.TimeoutWaitNotBusy;
         }
     }
 
     pub fn write(self: *volatile I2c, address: u10, data: []const u8, timeout: usize) I2cError!void {
-        try self.sendAddress(address, timeout, true, true);
-        try self.sendData(data, timeout);
-        self.ctl0.stop = true;
+        if (data.len > 255) return I2cError.DataIsTooLarge;
+        try self.waitNotBusy(timeout);
+        self.transferConfig(address, @truncate(data.len), false, true, true, false);
+        for (data) |byte| {
+            if (!try self.waitEvent(checkTxis, timeout, true)) {
+                return I2cError.TimeoutWaitTxis;
+            }
+            self.tdata = byte;
+        }
+        if (!try self.waitEvent(checkStopf, timeout, true)) {
+            return I2cError.TimeoutWaitStopf;
+        }
+        self.clearNackStopFlags();
     }
 
     pub fn transfer(self: *volatile I2c, address: u10, wdata: []const u8, rdata: []u8, timeout: usize) I2cError!void {
-        self.ctl0.acken = true;
-        try self.sendAddress(address, timeout, true, true);
-        try self.sendData(wdata, timeout);
-        try self.sendAddress(address, timeout, false, false);
-        try self.receiveData(rdata, timeout);
-        self.ctl0.stop = true;
+        if (wdata.len > 255 or rdata.len > 255) return I2cError.DataIsTooLarge;
+        try self.waitNotBusy(timeout);
+        self.transferConfig(address, @truncate(wdata.len), false, false, true, false);
+        for (wdata) |byte| {
+            if (!try self.waitEvent(checkTxis, timeout, true)) {
+                return I2cError.TimeoutWaitTxis;
+            }
+            self.tdata = byte;
+        }
+        if (!try self.waitEvent(checkTc, timeout, true)) {
+            return I2cError.TimeoutWaitTc;
+        }
+        self.transferConfig(address, @truncate(rdata.len), true, true, true, false);
+        for (rdata) |*byte| {
+            if (!try self.waitEvent(checkRxne, timeout, false)) {
+                return I2cError.TimeoutWaitRxne;
+            }
+            byte.* = @truncate(self.rdata);
+        }
+        if (!try self.waitEvent(checkStopf, timeout, true)) {
+            return I2cError.TimeoutWaitStopf;
+        }
+        self.clearNackStopFlags();
     }
 
     pub fn scan(self: *volatile I2c, address: u10, timeout: usize) I2cError!void {
-        try self.sendAddress(address, timeout, true, true);
-        self.ctl0.stop = true;
+        try self.waitNotBusy(timeout);
+        self.transferConfig(address, 0, false, true, true, false);
+        if (!try self.waitEvent(checkStopf, timeout, true)) {
+            return I2cError.TimeoutWaitStopf;
+        }
+        self.clearNackStopFlags();
     }
 
     pub fn read(self: *volatile I2c, address: u10, data: []u8, timeout: usize) I2cError!void {
-        self.ctl0.acken = true;
-        try self.sendAddress(address, timeout, false, true);
-        try self.receiveData(data, timeout);
-        self.ctl0.stop = true;
+        if (data.len > 255) return I2cError.DataIsTooLarge;
+        try self.waitNotBusy(timeout);
+        self.transferConfig(address, @truncate(data.len), true, true, true, false);
+        for (data) |*byte| {
+            if (!try self.waitEvent(checkRxne, timeout, false)) {
+                return I2cError.TimeoutWaitRxne;
+            }
+            byte.* = @truncate(self.rxdr);
+        }
+        if (!try self.waitEvent(checkStopf, timeout, true)) {
+            return I2cError.TimeoutWaitStopf;
+        }
+        self.clearNackStopFlags();
+    }
+
+    fn checkTxis(self: *volatile I2c) bool {
+        return self.stat.txis;
+    }
+
+    fn checkRxne(self: *volatile I2c) bool {
+        return self.stat.rxne;
+    }
+
+    fn checkStopf(self: *volatile I2c) bool {
+        return self.stat.stpdet;
+    }
+
+    fn checkTc(self: *volatile I2c) bool {
+        return self.stat.tc;
+    }
+
+    fn checkNotBusy(self: *volatile I2c) bool {
+        return !self.stat.i2cbsy;
     }
 };
+
+pub const TimingConfig = struct {
+    rise_ns: u64 = 100, // SCL/SDA rise time (real board value, not the spec max)
+    fall_ns: u64 = 50, // SCL/SDA fall time
+    analog_filter_ns: u64 = 50, // 0 if ANFOFF = 1
+    dnf: u64 = 0, // digital filter length in I2CCLK cycles (0..15)
+};
+
+const DEFAULT_TIMING_CONFIG = TimingConfig{};
+
+const Spec = struct {
+    t_low_ns: u64,
+    t_high_ns: u64,
+    t_su_dat_ns: u64,
+    t_hd_dat_ns: u64,
+};
+
+fn specFor(bus_hz: usize) ?Spec {
+    if (bus_hz == 0) return null;
+    if (bus_hz <= 100_000) return .{ .t_low_ns = 4700, .t_high_ns = 4000, .t_su_dat_ns = 250, .t_hd_dat_ns = 0 };
+    if (bus_hz <= 400_000) return .{ .t_low_ns = 1300, .t_high_ns = 600, .t_su_dat_ns = 100, .t_hd_dat_ns = 0 };
+    if (bus_hz <= 1_000_000) return .{ .t_low_ns = 500, .t_high_ns = 260, .t_su_dat_ns = 50, .t_hd_dat_ns = 0 };
+    return null;
+}
+
+const ps_per_ns: u64 = 1000;
+const ps_per_s: u64 = 1_000_000_000_000;
+
+fn ceilDiv(a: u64, b: u64) u64 {
+    return (a + b - 1) / b;
+}
+
+/// bus_hz: desired SCL frequency (e.g. 100_000, 400_000, 1_000_000)
+fn calcTimingr(bus_hz: usize) I2cError!I2cTiming {
+    return calcTimingrCfg(bus_hz, cpu.cpu.apb1_frequency, &DEFAULT_TIMING_CONFIG);
+}
+
+fn calcTimingrCfg(bus_hz: usize, i2cclk_hz: usize, cfg: *const TimingConfig) I2cError!I2cTiming {
+    if (i2cclk_hz < bus_hz * 10) return I2cError.InvalidClock;
+    const spec = specFor(bus_hz) orelse return I2cError.UnsupportedSpeed;
+
+    const t_clk_ps = ps_per_s / i2cclk_hz;
+    const t_scl_ps = ps_per_s / bus_hz;
+
+    // t_sync1 + t_sync2 ~= tf + tr + 2*tI2CCLK + analog filter + DNF*tI2CCLK
+    const sync_ps = (cfg.fall_ns + cfg.rise_ns + cfg.analog_filter_ns) * ps_per_ns + (2 + cfg.dnf) * t_clk_ps;
+    if (t_scl_ps <= sync_ps) return I2cError.NoValidTiming;
+    const avail_ps = t_scl_ps - sync_ps; // time available for (SCLL+1) + (SCLH+1)
+
+    const low_min_ps = spec.t_low_ns * ps_per_ns;
+    const high_min_ps = spec.t_high_ns * ps_per_ns;
+
+    var presc: u64 = 0;
+    while (presc < 16) : (presc += 1) {
+        const t_presc = (presc + 1) * t_clk_ps;
+
+        // Minimum number of steps for each phase.
+        const low_min = ceilDiv(low_min_ps, t_presc);
+        const high_min = ceilDiv(high_min_ps, t_presc);
+
+        // Total steps available at the requested frequency.
+        const total = avail_ps / t_presc;
+        if (total < low_min + high_min) continue; // can't meet spec at this speed
+        if (total > 512) continue; // doesn't fit 2 x 8 bit, use a bigger prescaler
+
+        // Split proportionally to the spec's low/high ratio, then enforce minimums.
+        var n_low = total * low_min_ps / (low_min_ps + high_min_ps);
+        if (n_low < low_min) n_low = low_min;
+        var n_high = total - n_low;
+        if (n_high < high_min) {
+            n_high = high_min;
+            n_low = total - n_high;
+        }
+        if (n_low < 1 or n_high < 1 or n_low > 256 or n_high > 256) continue;
+
+        // SCLDEL: (SCLDEL+1)*tPRESC >= tr + tSU;DAT
+        const scldel_ps = (cfg.rise_ns + spec.t_su_dat_ns) * ps_per_ns;
+        const scldel_steps = ceilDiv(scldel_ps, t_presc);
+        if (scldel_steps < 1 or scldel_steps - 1 > 15) continue;
+
+        // SDADEL: SDADEL*tPRESC >= tHD;DAT (min). Upper limit tVD;DAT(max) is easily met
+        // for sane values, but check roughly against the data valid time budget.
+        const sdadel_steps = ceilDiv(spec.t_hd_dat_ns * ps_per_ns, t_presc);
+        if (sdadel_steps > 15) continue;
+
+        return I2cTiming{
+            .scll = @truncate(n_low - 1),
+            .sclh = @truncate(n_high - 1),
+            .sdadely = @truncate(sdadel_steps),
+            .scldely = @truncate(scldel_steps - 1),
+            .psc = @truncate(presc),
+        };
+    }
+    return I2cError.NoValidTiming;
+}
 
 pub const i2c0: *volatile I2c = @ptrFromInt(I2C0_BASE);
 pub const i2c1: *volatile I2c = @ptrFromInt(I2C1_BASE);

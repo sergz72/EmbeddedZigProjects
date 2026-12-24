@@ -36,15 +36,15 @@ pub fn init(interval_ms: usize) bool {
     if (rld == 0 or rld > 4095) {
         return false;
     }
-    fwdgt.cmd = FwdgtCommand.unlock;
+    fwdgt.ctl = FwdgtCommand.unlock;
     fwdgt.psc = .div128;
     fwdgt.rld = @truncate(rld);
-    fwdgt.cmd = FwdgtCommand.start;
+    fwdgt.ctl = FwdgtCommand.start;
     return true;
 }
 
 pub fn reload() void {
-    fwdgt.cmd = FwdgtCommand.reload_counter;
+    fwdgt.ctl = FwdgtCommand.reload_counter;
 }
 
 pub const fwdgt: *volatile Fwdgt = @ptrFromInt(FWDGT_BASE);

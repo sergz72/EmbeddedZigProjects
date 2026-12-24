@@ -36,20 +36,24 @@ pub const Gpio = extern struct {
     bc: u32,
     tg: u32,
 
-    pub fn toggle(self: *volatile Gpio, mask: u32) void {
+    pub inline fn toggle(self: *volatile Gpio, mask: u32) void {
         self.tg = mask;
     }
 
-    pub fn set(self: *volatile Gpio, mask: u32) void {
+    pub inline fn set(self: *volatile Gpio, mask: u32) void {
         self.bop = mask;
     }
 
-    pub fn clear(self: *volatile Gpio, mask: u32) void {
+    pub inline fn clear(self: *volatile Gpio, mask: u32) void {
         self.bc = mask;
     }
 
-    pub fn out(self: *volatile Gpio, mask: u32) void {
+    pub inline fn out(self: *volatile Gpio, mask: u32) void {
         self.octl = mask;
+    }
+
+    pub inline fn in(self: *volatile Gpio) u32 {
+        return self.istat;
     }
 
     pub fn init(self: *volatile Gpio, pins: u16, init_data: GpioInit) void {

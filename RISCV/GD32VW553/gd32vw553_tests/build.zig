@@ -12,6 +12,12 @@ pub fn build(b: *std.Build) !void {
 
     const optimize = b.standardOptimizeOption(.{});
 
+    const struct_modify = b.addModule("modify_struct", .{
+        .root_source_file = b.path("../../../common_lib/struct_modify.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const cpu = b.addModule("cpu", .{
         .root_source_file = b.path("../lib/cpu.zig"),
         .target = target,
@@ -114,6 +120,34 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const i2c = b.addModule("i2c", .{
+        .root_source_file = b.path("../lib/i2c.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu },
+            .{ .name = "struct_modify", .module = struct_modify }
+        },
+    });
+
+    const spi = b.addModule("spi", .{
+        .root_source_file = b.path("../lib/spi.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu }
+        },
+    });
+
+    const fwdgt = b.addModule("fwdgt", .{
+        .root_source_file = b.path("../lib/fwdgt.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu }
+        },
+    });
+
     const generic_rtc = b.addModule("generic_rtc", .{
         .root_source_file = b.path("../../../common_lib/rtc/generic_rtc.zig"),
         .target = target,
@@ -208,6 +242,10 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "fmc", .module = fmc },
             .{ .name = "trng", .module = trng },
             .{ .name = "rtc", .module = rtc },
+            .{ .name = "i2c", .module = i2c },
+            .{ .name = "spi", .module = spi },
+            .{ .name = "fwdgt", .module = fwdgt },
+            .{ .name = "gpio", .module = gpio },
         }
     });
 
@@ -274,6 +312,25 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const i2c_commands = b.addModule("i2c_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/i2c_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell }
+        }
+    });
+
+    const spi_commands = b.addModule("spi_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/spi_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "utils", .module = utils }
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "gd32vw553_tests.elf",
         .root_module = b.createModule(.{
@@ -294,7 +351,9 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "aes_commands", .module = aes_commands },
                 .{ .name = "crc", .module = crc },
                 .{ .name = "crc_commands", .module = crc_commands },
-                .{ .name = "rtc_commands", .module = rtc_commands }
+                .{ .name = "rtc_commands", .module = rtc_commands },
+                .{ .name = "i2c_commands", .module = i2c_commands },
+                .{ .name = "spi_commands", .module = spi_commands }
             },
         }),
     });

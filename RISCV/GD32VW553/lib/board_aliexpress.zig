@@ -24,6 +24,18 @@ const LED_INIT: gpio.GpioInit = .{
     .mode = .output
 };
 
+const KEY_PIN = 0;
+const KEY_PIN_MASK = 1 << KEY_PIN;
+const KEY_PORT = gpio.gpioa;
+const BUTTON_INIT: gpio.GpioInit = .{
+    .mode = .input,
+    .pud = .pulldown,
+};
+
+const BOOT0_PIN = 8;
+const BOOT0_PIN_MASK = 1 << BOOT0_PIN;
+const BOOT0_PORT = gpio.gpioc;
+
 pub const USART_INSTANCE = usart.usart0;
 
 const USART_TX_PIN = 15;
@@ -58,6 +70,11 @@ var dma_sender_instance = dma_sender.DmaSender {
 
 inline fn initLed() void {
     LED_PORT.init(LED_PIN_MASK, LED_INIT);
+}
+
+inline fn initButtons() void {
+    KEY_PORT.init(KEY_PIN_MASK, BUTTON_INIT);
+    BOOT0_PORT.init(BOOT0_PIN_MASK, BUTTON_INIT);
 }
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
@@ -110,12 +127,21 @@ pub fn init() void {
     csrs.enableICache();
     eclic.init();
     csrs.disableAllCounters();
-    rcu.rcu.ahb1en = rcu.RcuAhb1en{.pcen = true};
+    rcu.rcu.ahb1en = rcu.RcuAhb1en{.paen = true, .pcen = true};
     initLed();
+    initButtons();
 }
 
 pub inline fn ledToggle() void {
     LED_PORT.toggle(LED_PIN_MASK);
+}
+
+pub inline fn isKeyPressed() bool {
+    return KEY_PORT.in() & KEY_PIN_MASK != 0;
+}
+
+pub inline fn isBoot0Pressed() bool {
+    return BOOT0_PORT.in() & BOOT0_PIN_MASK != 0;
 }
 
 export fn USART0_IRQHandler() callconv(.c) void {

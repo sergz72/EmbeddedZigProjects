@@ -1,3 +1,5 @@
+const cpu = @import("cpu");
+
 const SPI_BASE = 0x40013000;
 
 pub const SpiPsc = enum(u3) {
@@ -64,12 +66,12 @@ pub const Spi = extern struct {
     tcrc: u32,
 };
 
-pub fn initMasterSoftwareCs(speed: usize, clock_speed: usize) void {
+pub fn initMasterSoftwareCs(speed: usize) void {
     if (speed == 0) {
         @trap();
     }
     var psc: SpiPsc = .div2;
-    const div = clock_speed / speed;
+    const div = cpu.cpu.apb2_frequency / speed;
     if (div > 2) {
         if (div <= 4) {
             psc = .div4;
@@ -87,7 +89,7 @@ pub fn initMasterSoftwareCs(speed: usize, clock_speed: usize) void {
             psc = .div256;
         }
     }
-    spi.ctrl0 = SpiCtl0{.mstmod = true, .psc = psc, .swnss = true, .swnssen = true, .spien = true};
+    spi.ctl0 = SpiCtl0{.mstmod = true, .psc = psc, .swnss = true, .swnssen = true, .spien = true};
 }
 
 pub fn sendPoll8(data: []const u8) void {
