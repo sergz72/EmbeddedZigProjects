@@ -160,11 +160,13 @@ public sealed class Parser
 public sealed class HexUInt : IXmlSerializable
 {
     public uint Value { get; private set; }
+    public uint UnknownMask { get; private set; }
  
     public XmlSchema? GetSchema() => null;
  
     public void ReadXml(XmlReader reader)
     {
+        UnknownMask = 0;
         var s = reader.ReadElementContentAsString();
         if (s.StartsWith('#'))
         {
@@ -174,7 +176,35 @@ public sealed class HexUInt : IXmlSerializable
             Value = Convert.ToUInt32(s, 16);
         }
         else if (s.StartsWith("0x") || s.StartsWith("0X"))
-            Value = Convert.ToUInt32(s, 16);
+        {
+            try
+            {
+                Value = Convert.ToUInt32(s, 16);
+            }
+            catch (FormatException)
+            {
+                s = s[2..];
+                Value = 0;
+                for (var i = s.Length - 1; i >= 0; i--)
+                {
+                    Value <<= 4;
+                    UnknownMask <<= 4;
+                    var c = s[i];
+                    if (c >= '0' && c <= '9')
+                        Value += (uint)(c - '0');
+                    else if (c >= 'a' && c <= 'f')
+                        Value += (uint)(c - 'a' + 10);
+                    else if (c >= 'A' && c <= 'F')
+                        Value += (uint)(c - 'A' + 10);
+                    else if (c == 'x' || c == 'X')
+                        UnknownMask |= 0xF;
+                    else
+                        throw new FormatException($"Invalid hex digit '{c}' in '{s}'");
+                }
+            }
+        }
+        else if (s.StartsWith("0o") || s.StartsWith("0O"))
+            Value = Convert.ToUInt32(s.Substring(2), 8);
         else if (s.StartsWith("0b") || s.StartsWith("0B"))
             Value = Convert.ToUInt32(s.Substring(2), 2);
         else

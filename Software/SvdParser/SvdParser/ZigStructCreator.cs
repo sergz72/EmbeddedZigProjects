@@ -6,7 +6,7 @@ public static class ZigStructCreator
 {
     private static int _reservedIdx;
 
-    private static string BuildReserved(uint resetValue, uint bitOffset, uint w, bool rw)
+    private static string BuildReserved(HexUInt resetValue, uint bitOffset, uint w, bool rw)
     {
         var i = rw ? BuildInitValue(resetValue, bitOffset, w, false) : "";
         var result = $"    reserved{_reservedIdx}: u{w}{i},";
@@ -78,7 +78,7 @@ public static class ZigStructCreator
             regLines.Add($"pub const {rName} = bitpack struct(u{size}) {{");
             uint nextBit = 0;
             _reservedIdx = 0;
-            var resetValue  = register.ResetValue?.Value ?? 0;
+            var resetValue  = register.ResetValue ?? new HexUInt();
             if (register.Fields != null && register.Fields.Value.Fields != null)
             {
                 foreach (var field in register.Fields.Value.Fields.OrderBy(a => a.GetBitOffset()))
@@ -87,7 +87,7 @@ public static class ZigStructCreator
                     var bitWidth = field.GetBitWidth();
                     var fname = field.Name.ToLower();
                     if (bitOffset > nextBit)
-                        regLines.Add(BuildReserved(resetValue, bitOffset, bitOffset - nextBit, rw));
+                        regLines.Add(BuildReserved(resetValue, nextBit, bitOffset - nextBit, rw));
 
                     if (bitWidth == 1)
                     {
@@ -116,7 +116,7 @@ public static class ZigStructCreator
         lines.Add("");
     }
 
-    private static string BuildFieldStruct(string peripheralName, List<string> lines, Field field, uint resetValue, bool rw)
+    private static string BuildFieldStruct(string peripheralName, List<string> lines, Field field, HexUInt resetValue, bool rw)
     {
         var bitOffset = field.GetBitOffset();
         var bitWidth = field.GetBitWidth();
@@ -126,7 +126,7 @@ public static class ZigStructCreator
             return $"u{bitWidth}{iv}";
         }
         var sname = BuildRegisterName(peripheralName, field.Name);
-        var value = BuildInitValue(resetValue, bitOffset, bitWidth);
+        var value = BuildInitValue(resetValue.Value, bitOffset, bitWidth);
         lines.Add($"pub const {sname} = enum(u{bitWidth}) {{");
         var initName = "Unknown";
         foreach (var v in field.EnumeratedValues?.EnumeratedValues ?? Enumerable.Empty<EnumeratedValue>())
@@ -167,9 +167,12 @@ public static class ZigStructCreator
         return (resetValue >> (int)bitOffset) & mask;
     }
     
-    private static string BuildInitValue(uint resetValue, uint bitOffset, uint bitWidth, bool useBool) 
+    private static string BuildInitValue(HexUInt resetValue, uint bitOffset, uint bitWidth, bool useBool) 
     {
-        var value = BuildInitValue(resetValue, bitOffset, bitWidth);
+        var mask = ((1u << (int)bitWidth) - 1u) << (int)bitOffset;
+        if ((resetValue.UnknownMask & mask) != 0)
+            return "";
+        var value = BuildInitValue(resetValue.Value, bitOffset, bitWidth);
         if (useBool && bitWidth == 1)
         {
             return value != 0 ? " = true" : " = false";
