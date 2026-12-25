@@ -210,17 +210,26 @@ SECTIONS
     *(.RamData*)       /* .RamFunc* sections */
   } > RAM
 
+  PROVIDE( _ram_start = ORIGIN(RAM) );
+  PROVIDE( _ram_end = ORIGIN(RAM) + LENGTH(RAM) );
+
   .d2data (NOLOAD):
   {
     *(.D2Data)        /* .RamFunc sections */
     *(.D2Data*)       /* .RamFunc* sections */
   } > RAM_D2
 
+  PROVIDE( _d2_start = ORIGIN(RAM_D2) );
+  PROVIDE( _d2_end = ORIGIN(RAM_D2) + LENGTH(RAM_D2) );
+
   .d3data (NOLOAD):
   {
     *(.D3Data)        /* .RamFunc sections */
     *(.D3Data*)       /* .RamFunc* sections */
   } > RAM_D3
+
+  PROVIDE( _d3_start = ORIGIN(RAM_D3) );
+  PROVIDE( _d3_end = ORIGIN(RAM_D3) + LENGTH(RAM_D3) );
 
   /* Uninitialized data section */
   .tbss (NOLOAD) : ALIGN(4)
