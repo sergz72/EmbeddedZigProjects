@@ -1,0 +1,19 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Cortex Debug (pyOCD)",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/zig-out/bin/stm32h743_tests.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "servertype": "pyocd",
+            "targetId": "stm32h743zitx",
+            "interface": "swd",
+            "svdFile": "${workspaceFolder}/../STM32H743.svd",
+            "overrideGDBServerStartedRegex": "Server 0: Listening on port \\d+"
+        }
+    ]
+}
+

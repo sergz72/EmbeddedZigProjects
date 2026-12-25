@@ -2,7 +2,7 @@ const std = @import("std");
 const board = @import("board");
 const rcc = @import("rcc");
 const system_timer = @import("system_timer");
-const tim = @import("tim");
+const lptim = @import("lptim");
 const shell = @import("shell");
 const iwdg = @import("iwdg");
 const scb = @import("scb");
@@ -10,7 +10,7 @@ const cpu = @import("cpu");
 const nvic = @import("nvic");
 const interrupts = @import("interrupts");
 
-const TIMER_INSTANCE = tim.tim7;
+const TIMER_INSTANCE = lptim.lptim1;
 
 const RTC_TIMEOUT = 100000;
 
@@ -30,16 +30,18 @@ fn usartCallback(c: u8) void {
 }
 
 fn initClock() void {
+    rcc.hseOn(true);
+    rcc.clockSwitch(.hse);
+    cpu.setAll(board.HSE_FREQUENCY);
     rcc.hsi48On();
     rcc.lsiOn();
 }
 
 fn initTimer() void {
-    rcc.rcc.enr[0].hp.apb1l.tim7 = true;
-    TIMER_INSTANCE.psc = @truncate(cpu.cpu.apb1_frequency / 10000 - 1);
-    TIMER_INSTANCE.arr = 10000 - 1; //1 second interval
-    TIMER_INSTANCE.dier = .{.uie = true};
-    nvic.enableInterrupt(interrupts.Interrupt.TIM7.toU8());
+    rcc.rcc.enr[0].hp.apb1l.lptim1 = true;
+    rcc.rcc.d1ccipr.ckpersel = .hse;
+    lptim.initTimer(1, .per, .div128, 62500 - 1);
+    nvic.enableInterrupt(interrupts.Interrupt.LPTIM1.toU8());
     timer_interrupt = false;
 }
 
@@ -58,7 +60,7 @@ export fn SystemInit() callconv(.c) void {
 }
 
 pub inline fn startTimer() void {
-    TIMER_INSTANCE.cr1 = .{.cen = true, .arpe = true};
+    TIMER_INSTANCE.cr.cntstrt = true;
 }
 
 pub fn ledGreenToggle() void {
@@ -100,10 +102,10 @@ pub fn getResetCause() []const u8 {
     return rcc.getResetCause();
 }
 
-export fn TIM7_IRQHandler() callconv(.c) void {
-    if (TIMER_INSTANCE.sr.uif) {
+export fn LPTIM1_IRQHandler() callconv(.c) void {
+    if (TIMER_INSTANCE.isr.arrm) {
         timer_interrupt = true;
         // clear interrupt flag
-        TIMER_INSTANCE.sr = tim.TimSr{};
+        TIMER_INSTANCE.icr = lptim.LptimIr{.arrm = true};
     }
 }

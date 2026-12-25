@@ -106,6 +106,8 @@ const SPI_CS_PIN_INIT: gpio.GpioInit = .{
     .speed = .very_high
 };
 
+pub const HSE_FREQUENCY = 8000000; // 8 MHz external crystal frequency
+
 var led_green_alternate: bool = undefined;
 var rcc_init = rcc.RccInit{};
 var usart_callback: *const fn(u8) void = undefined;

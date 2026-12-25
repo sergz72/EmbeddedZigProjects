@@ -307,8 +307,8 @@ pub const RccD2Ccip1r = bitpack struct(u32) {
     swpsel: bool = false,
 };
 
-pub const RccLptim1sel = enum(u3) {
-    pclk1 = 0,
+pub const RccLptimsel = enum(u3) {
+    pclk = 0,
     pll2_p = 1,
     pll3_r = 2,
     lse = 3,
@@ -373,7 +373,7 @@ pub const RccD2Ccip2r = bitpack struct(u32) {
     usbsel: RccUsbsel = .off,
     cecsel: RccCecsel = .lse,
     reserved3: u4 = 0,
-    lptim1sel: RccLptim1sel = .pclk1,
+    lptim1sel: RccLptimsel = .pclk,
     reserved4: u1 = 0,
 };
 
@@ -391,15 +391,6 @@ pub const RccAdcsel = enum(u2) {
     pll3_r = 1,
     per = 2,
     off = 3
-};
-
-pub const RccLptimsel = enum(u3) {
-    pclk4 = 0,
-    pll2_p = 1,
-    pll3_r = 2,
-    lse = 3,
-    lsi = 4,
-    per = 5
 };
 
 pub const RccI2c4sel = enum(u2) {
@@ -422,8 +413,8 @@ pub const RccD3Ccipr = bitpack struct(u32) {
     lpuart1sel: RccLpuartsel = .pclk_d3,
     reserved0: u5 = 0,
     i2c4sel: RccI2c4sel = .pclk4,
-    lptim2sel: RccLptimsel = .pclk4,
-    lptim345sel: RccLptimsel = .pclk4,
+    lptim2sel: RccLptimsel = .pclk,
+    lptim345sel: RccLptimsel = .pclk,
     adcsel: RccAdcsel = .pll2_p,
     reserved1: u3 = 0,
     sai4asel: RccSpi123sel = .pll1_q,
@@ -852,8 +843,8 @@ pub fn pllOn(pll: RccPll) void {
 }
 
 pub fn clockSwitch(sw: RccCfgrSw) void {
-    rcc.cfgr1.sw = sw;
-    while (rcc.cfgr1.sws != sw) {
+    rcc.cfgr.sw = sw;
+    while (rcc.cfgr.sws != sw) {
         asm volatile ("nop");
     }
 }

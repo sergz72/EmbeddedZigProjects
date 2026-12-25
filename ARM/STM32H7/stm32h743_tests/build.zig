@@ -85,10 +85,13 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const tim = b.addModule("tim", .{
-        .root_source_file = b.path("../lib/tim.zig"),
+    const lptim = b.addModule("lptim", .{
+        .root_source_file = b.path("../lib/lptim.zig"),
         .target = target,
-        .optimize = optimize
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "rcc", .module = rcc }
+        },
     });
 
     const iwdg = b.addModule("iwdg", .{
@@ -192,7 +195,7 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "scb", .module = scb },
             .{ .name = "rtc", .module = rtc },
             .{ .name = "iwdg", .module = iwdg },
-            .{ .name = "tim", .module = tim },
+            .{ .name = "lptim", .module = lptim },
             .{ .name = "cpu", .module = cpu }
         },
     });
