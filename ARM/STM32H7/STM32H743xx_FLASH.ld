@@ -261,6 +261,10 @@ SECTIONS
   PROVIDE( __bss_start = __tbss_start );
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
+  . = ALIGN(8);
+  PROVIDE ( end = . );
+  PROVIDE ( _end = . );
+
   .stack ORIGIN(DTCMRAM) + LENGTH(DTCMRAM) - __stack_size (NOLOAD):
   {
       PROVIDE( _heap_end = . );
