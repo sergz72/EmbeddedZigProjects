@@ -6,7 +6,7 @@ const i2c = @import("i2c");
 const spi = @import("spi");
 const dma_sender = @import("dma_sender");
 const system_timer = @import("system_timer");
-const bdma = @import("bdma");
+const dma = @import("dma");
 const nvic = @import("nvic");
 const interrupts = @import("interrupts");
 const cpu = @import("cpu");
@@ -170,10 +170,10 @@ pub fn initButton() void {
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
     try dma_sender_instance.init(buffer_size, allocator);
-    rcc.rcc.enr[0].hp.ahb1.bdmaen = true;
-    bdma.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.tdr));
-    //todo: dmamux
-    nvic.enableInterrupt(interrupts.Interrupt.BDMA_Channel0.toU8());
+    rcc.rcc.enr[0].hp.ahb1.dma1 = true;
+    dma.dma1.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.tdr));
+    dmamux.initDmamux1(0, .usart3_tx_dma);
+    nvic.enableInterrupt(interrupts.Interrupt.DMA1_Stream0.toU8());
 }
 
 pub fn initUsart(baud: u32, callback: *const fn(u8) void, use_dma: bool) void {
@@ -264,7 +264,7 @@ pub fn usartFlushDma() void {
 }
 
 fn usartDmaStart(data: []const u8) void {
-    bdma.startTransferMemoryToPeripheral8(0, data);
+    dma.dma1.startTransferMemoryToPeripheral8(0, data);
 }
 
 export fn USART3_IRQHandler() callconv(.c) void {
@@ -277,7 +277,7 @@ export fn USART3_IRQHandler() callconv(.c) void {
     }
 }
 
-export fn BDMA_Channel0_IRQHandler() callconv(.c) void {
-    bdma.clearInterruptFlags(0);
+export fn DMA1_Stream0_IRQHandler() callconv(.c) void {
+    dma.dma1.clearInterruptFlags(0);
     dma_sender_instance.dmaDone();
 }

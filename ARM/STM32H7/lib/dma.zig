@@ -54,7 +54,7 @@ pub const DmaDir = enum(u2) {
     memory_to_memory = 2,
 };
 
-pub const DmaCr = bitpack struct(u32) {
+pub const DmaCcr = bitpack struct(u32) {
     en: bool = false,
     dmeie: bool = false,
     teie: bool = false,
@@ -87,7 +87,7 @@ pub const DmaFcr = bitpack struct(u32) {
 };
 
 pub const DmaChannel = extern struct {
-    ccr: DmaCr,
+    ccr: DmaCcr,
     cndtr: u32,
     cpar: u32,
     cm0ar: u32,
@@ -100,7 +100,39 @@ pub const Dma = extern struct {
     hisr: DmaHir,
     lifcr: DmaLir,
     hifcr: DmaHir,
-    ch: [8]DmaChannel,
+    channels: [8]DmaChannel,
+
+    pub fn initMemoryToPeripheral8(self: *volatile Dma, channel_no: u3, peripheral_address: u32) void {
+        const channel = &self.channels[channel_no];
+        channel.ccr = DmaCcr{.tcie = true, .teie = true, .minc = true, .dir = .memory_to_peripheral};
+        channel.cpar = peripheral_address;
+    }
+
+    pub fn clearInterruptFlags(self: *volatile Dma, channel_no: u3) void {
+        switch (channel_no) {
+            0 => self.lifcr.ch0 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            1 => self.lifcr.ch1 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            2 => self.lifcr.ch2 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            3 => self.lifcr.ch3 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            4 => self.hifcr.ch4 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            5 => self.hifcr.ch5 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            6 => self.hifcr.ch6 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+            7 => self.hifcr.ch7 = Dmaf{.dmeif = true, .feif = true, .htif = true, .teif = true, .tcif = true},
+        }
+    }
+
+    pub fn startTransferMemoryToPeripheral8(self: *volatile Dma, channel_no: u3, data: []const u8) void {
+        const channel = &self.channels[channel_no];
+        self.clearInterruptFlags(channel_no);
+        channel.cm0ar = @intFromPtr(data.ptr);
+        channel.cndtr = @truncate(data.len);
+        channel.ccr.en = true;
+    }
+
+    pub fn disable(self: *volatile Dma, channel_no: u3) void {
+        const channel = &self.channels[channel_no];
+        channel.ccr.en = false;
+    }
 };
 
 pub const dma1: *volatile Dma = @ptrFromInt(DMA1_BASE);

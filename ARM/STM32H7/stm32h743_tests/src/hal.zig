@@ -52,7 +52,7 @@ export fn SystemInit() callconv(.c) void {
     initClock();
     system_timer.delayInit(system_timer.init_div8);
     board.initLeds(false);
-    board.initUsart(115200, &usartCallback, false);
+    board.initUsart(115200, &usartCallback, true);
     initTimer();
     if (!iwdg.iwdg1.init(10000)) {
         while (true) {}

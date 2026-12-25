@@ -46,8 +46,14 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const bdma = b.addModule("bdma", .{
-        .root_source_file = b.path("../lib/bdma.zig"),
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dmamux = b.addModule("dmamux", .{
+        .root_source_file = b.path("../lib/dmamux.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -148,7 +154,6 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "rcc", .module = rcc },
             .{ .name = "gpio", .module = gpio },
-            .{ .name = "bdma", .module = bdma },
             .{ .name = "nvic", .module = nvic },
             .{ .name = "interrupts", .module = interrupts },
             .{ .name = "usart", .module = usart },
@@ -157,7 +162,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "dma_sender", .module = dma_sender },
             .{ .name = "usart_writer", .module = usart_writer },
             .{ .name = "system_timer", .module = system_timer },
-            .{ .name = "bdma", .module = bdma },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "dmamux", .module = dmamux },
             .{ .name = "cpu", .module = cpu }
         },
     });
@@ -170,6 +176,12 @@ pub fn build(b: *std.Build) !void {
 
     const allocator = b.addModule("allocator", .{
         .root_source_file = b.path("../../lib/fb_allocator.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const allocator_ram = b.addModule("allocator_ram", .{
+        .root_source_file = b.path("../lib/fb_allocator_ram.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -224,6 +236,7 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "hal", .module = hal },
                 .{ .name = "shell", .module = shell },
                 .{ .name = "allocator", .module = allocator },
+                .{ .name = "allocator_ram", .module = allocator_ram },
                 .{ .name = "usart_writer", .module = usart_writer },
                 .{ .name = "system_commands", .module = system_commands },
             },

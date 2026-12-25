@@ -8,8 +8,137 @@ pub const DmamuxPol = enum(u2) {
     both_edges = 3,
 };
 
-pub const DmamuxCcr = bitpack struct(u32) {
-    dmareq_id: u7 = 0,
+pub const Dmamux1SyncId = enum(u3) {
+    evt0 = 0,
+    evt1 = 1,
+    evt2 = 2,
+    lptim1 = 3,
+    lptim2 = 4,
+    lptim3 = 5,
+    extit0 = 6,
+    tim12_trgo = 7,
+};
+
+pub const Dmamux1Request = enum(u7) {
+    none = 0,
+    dmamux1_req_gen0 = 1,
+    dmamux1_req_gen1 = 2,
+    dmamux1_req_gen2 = 3,
+    dmamux1_req_gen3 = 4,
+    dmamux1_req_gen4 = 5,
+    dmamux1_req_gen5 = 6,
+    dmamux1_req_gen6 = 7,
+    dmamux1_req_gen7 = 8,
+    adc1_dma = 9,
+    adc2_dma = 10,
+    tim1_ch1 = 11,
+    tim1_ch2 = 12,
+    tim1_ch3 = 13,
+    tim1_ch4 = 14,
+    tim1_up = 15,
+    tim1_trig = 16,
+    tim1_com = 17,
+    tim2_ch1 = 18,
+    tim2_ch2 = 19,
+    tim2_ch3 = 20,
+    tim2_ch4 = 21,
+    tim2_up = 22,
+    tim3_ch1 = 23,
+    tim3_ch2 = 24,
+    tim3_ch3 = 25,
+    tim3_ch4 = 26,
+    tim3_up = 27,
+    tim3_trig = 28,
+    tim4_ch1 = 29,
+    tim4_ch2 = 30,
+    tim4_ch3 = 31,
+    tim4_up = 32,
+    i2c1_rx_dma = 33,
+    i2c1_tx_dma = 34,
+    i2c2_rx_dma = 35,
+    i2c2_tx_dma = 36,
+    spi1_rx_dma = 37,
+    spi1_tx_dma = 38,
+    spi2_rx_dma = 39,
+    spi2_tx_dma = 40,
+    usart1_rx_dma = 41,
+    usart1_tx_dma = 42,
+    usart2_rx_dma = 43,
+    usart2_tx_dma =  44,
+    usart3_rx_dma =  45,
+    usart3_tx_dma =  46,
+    tim8_ch1 =  47,
+    tim8_ch2 =  48,
+    tim8_ch3 =  49,
+    tim8_ch4 =  50,
+    tim8_up =  51,
+    tim8_trig =  52,
+    tim8_com =  53,
+    tim5_ch1 =  55,
+    tim5_ch2 =  56,
+    tim5_ch3 =  57,
+    tim5_ch4 =  58,
+    tim5_up =  59,
+    tim5_trig =  60,
+    spi3_rx_dma =  61,
+    spi3_tx_dma =  62,
+    uart4_rx_dma =  63,
+    uart4_tx_dma =  64,
+    uart5_rx_dma =  65,
+    uart5_tx_dma =  66,
+    dac_ch1_dma =  67,
+    dac_ch2_dma =  68,
+    tim6_up =  69,
+    tim7_up =  70,
+    usart6_rx_dma =  71,
+    usart6_tx_dma =  72,
+    i2c3_rx_dma =  73,
+    i2c3_tx_dma =  74,
+    dcmi_dma =  75,
+    cryp_in_dma =  76,
+    cryp_out_dma =  77,
+    hash_in_dma =  78,
+    uart7_rx_dma =  79,
+    uart7_tx_dma =  80,
+    uart8_rx_dma =  81,
+    uart8_tx_dma =  82,
+    spi4_rx_dma =  83,
+    spi4_tx_dma =  84,
+    spi5_rx_dma =  85,
+    spi5_tx_dma =  86,
+    sai1a_dma =  87,
+    sai1b_dma =  88,
+    sai2a_dma =  89,
+    sai2b_dma =  90,
+    swpmi_rx_dma =  91,
+    swpmi_tx_dma =  92,
+    spdifrx_dat_dma =  93,
+    spdifrx_ctrl_dma =  94,
+    hr_req1 =  95,
+    hr_req2 =  96,
+    hr_req3 =  97,
+    hr_req4 =  98,
+    hr_req5 =  99,
+    hr_req6 =  100,
+    dfsdm1_dma0 =  101,
+    dfsdm1_dma1 =  102,
+    dfsdm1_dma2 =  103,
+    dfsdm1_dma3 =  104,
+    tim15_ch1 =  105,
+    tim15_up =  106,
+    tim15_trig =  107,
+    tim15_com =  108,
+    tim16_ch1 =  109,
+    tim16_up =  110,
+    tim17_ch1 =  111,
+    tim17_up =  112,
+    sai3_a_dma =  113,
+    sai3_b_dma =  114,
+    adc3_dma =  115,
+};
+
+pub const Dmamux1Ccr = bitpack struct(u32) {
+    dmareq_id: Dmamux1Request = .none,
     reserved0: u1 = 0,
     soie: bool = false,
     ege: bool = false,
@@ -17,12 +146,109 @@ pub const DmamuxCcr = bitpack struct(u32) {
     se: bool = false,
     spol: DmamuxPol = .no_event,
     nbreq: u5 = 0,
-    sync_id: u5 = 0,
+    sync_id: Dmamux1SyncId = .evt0,
+    reserved2: u5 = 0,
+};
+
+pub const Dmamux1Rcr = bitpack struct(u32) {
+    sig_id: Dmamux1SyncId = .evt0,
+    reserved0: u5 = 0,
+    oie: bool = false,
+    reserved1: u7 = 0,
+    ge: bool = false,
+    gpol: DmamuxPol = .no_event,
+    gnbreq: u5 = 0,
+    reserved2: u8 = 0,
+};
+
+pub const Dmamux2SyncId = enum(u5) {
+    evt0 = 0,
+    evt1 = 1,
+    evt2 = 2,
+    evt3 = 3,
+    evt4 = 4,
+    evt5 = 5,
+    lpuart1_rx_wkup = 6,
+    lpuart1_tx_wkup = 7,
+    lptim2 = 8,
+    lptim3 = 9,
+    i2c4_wkup = 10,
+    spi6_wkup = 11,
+    comp1 = 12,
+    rtc_wkup = 13,
+    exti0 = 14,
+    exti2 = 15,
+};
+
+pub const Dmamux2Request = enum(u5) {
+    none = 0,
+    dmamux2_req_gen0 = 1,
+    dmamux2_req_gen1 = 2,
+    dmamux2_req_gen2 = 3,
+    dmamux2_req_gen3 = 4,
+    dmamux2_req_gen4 = 5,
+    dmamux2_req_gen5 = 6,
+    dmamux2_req_gen6 = 7,
+    dmamux2_req_gen7 = 8,
+    lpuart1_rx_dma = 9,
+    lpuart1_tx_dma = 10,
+    spi6_rx_dma = 11,
+    spi6_tx_dma = 12,
+    i2c4_rx_dma = 13,
+    i2c4_tx_dma = 14,
+    sai4_a_dma = 15,
+    sai4_b_dma = 16,
+    adc3_dma =  17,
+};
+
+pub const Dmamux2Ccr = bitpack struct(u32) {
+    dmareq_id: Dmamux2Request = .none,
+    reserved0: u3 = 0,
+    soie: bool = false,
+    ege: bool = false,
+    reserved1: u6 = 0,
+    se: bool = false,
+    spol: DmamuxPol = .no_event,
+    nbreq: u5 = 0,
+    sync_id: Dmamux2SyncId = .evt0,
     reserved2: u3 = 0,
 };
 
-pub const DmamuxRcr = bitpack struct(u32) {
-    sig_id: u5 = 0,
+pub const Dmamux2SigId = enum(u5) {
+    dmamux2_evt0 = 0,
+    dmamux2_evt1 = 1,
+    dmamux2_evt2 = 2,
+    dmamux2_evt3 = 3,
+    dmamux2_evt4 = 4,
+    dmamux2_evt5 = 5,
+    dmamux2_evt6 = 6,
+    lpuart_rx_wkup = 7,
+    lpuart_tx_wkup = 8,
+    lptim2_wkup = 9,
+    lptim2_out = 10,
+    lptim3_wkup = 11,
+    lptim3_out = 12,
+    lptim4_ait = 13,
+    lptim5_ait = 14,
+    i2c4_wkup = 15,
+    spi6_wkup =  16,
+    comp1_out =  17,
+    comp2_out =  18,
+    rtc_wkup =  19,
+    syscfg_exti0_mux =  20,
+    syscfg_exti2_mux =  21,
+    i2c4_event_it =  22,
+    spi6_it =  23,
+    lpuart1_it_t =  24,
+    lpuart1_it_r =  25,
+    adc3_it =  26,
+    adc3_awd1 =  27,
+    bdma_ch0_it =  28,
+    bdma_ch1_it =  29,
+};
+
+pub const Dmamux2Rcr = bitpack struct(u32) {
+    sig_id: Dmamux2SigId = .dmamux2_evt0,
     reserved0: u3 = 0,
     oie: bool = false,
     reserved1: u7 = 0,
@@ -32,22 +258,43 @@ pub const DmamuxRcr = bitpack struct(u32) {
     reserved2: u8 = 0,
 };
 
-pub const Dmamux = extern struct {
-    ccr: [16]DmamuxCcr,
+pub const Dmamux1 = extern struct {
+    ccr: [16]Dmamux1Ccr,
     reserved0: [16]u32,
     csr: u32,
     cfr: u32,
     reserved1: [30]u32,
-    rcr: [8]DmamuxRcr,
+    rcr: [8]Dmamux1Rcr,
     reserved2: [8]u32,
     rgsr: u32,
     rgcfr: u32,
 };
 
-pub const dmamux1: *volatile Dmamux = @ptrFromInt(DMAMUX1_BASE);
-pub const dmamux2: *volatile Dmamux = @ptrFromInt(DMAMUX2_BASE);
+pub const Dmamux2 = extern struct {
+    ccr: [16]Dmamux2Ccr,
+    reserved0: [16]u32,
+    csr: u32,
+    cfr: u32,
+    reserved1: [30]u32,
+    rcr: [8]Dmamux2Rcr,
+    reserved2: [8]u32,
+    rgsr: u32,
+    rgcfr: u32,
+};
+
+pub fn initDmamux1(channel: u4, request: Dmamux1Request) void {
+    dmamux1.ccr[channel] = Dmamux1Ccr{.dmareq_id = request};
+}
+
+pub fn initDmamux2(channel: u4, request: Dmamux2Request) void {
+    dmamux2.ccr[channel] = Dmamux2Ccr{.dmareq_id = request};
+}
+
+pub const dmamux1: *volatile Dmamux1 = @ptrFromInt(DMAMUX1_BASE);
+pub const dmamux2: *volatile Dmamux2 = @ptrFromInt(DMAMUX2_BASE);
 
 test "sizeof test" {
     const std = @import("std");
-    try std.testing.expectEqual(0x148, @sizeOf(Dmamux));
+    try std.testing.expectEqual(0x148, @sizeOf(Dmamux1));
+    try std.testing.expectEqual(0x148, @sizeOf(Dmamux2));
 }

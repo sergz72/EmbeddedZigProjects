@@ -80,6 +80,17 @@ pub const MdmaInc = enum(u2) {
     decrement = 2,
 };
 
+pub const MdmaBurst = enum(u3) {
+    single = 0,
+    _2 = 1,
+    _4 = 2,
+    _8 = 3,
+    _16 = 4,
+    _32 = 5,
+    _64 = 6,
+    _128 = 7,
+};
+
 pub const MdmaTcr = bitpack struct(u32) {
     sinc: MdmaInc = .fixed,
     dinc: MdmaInc = .fixed,
@@ -87,8 +98,8 @@ pub const MdmaTcr = bitpack struct(u32) {
     dsize: MdmaSize = .byte,
     sincos: MdmaSize = .byte,
     dincos: MdmaSize = .byte,
-    sburst: u3 = 0,
-    dburst: u3 = 0,
+    sburst: MdmaBurst = .single,
+    dburst: MdmaBurst = .single,
     tlen: u7 = 0,
     pke: bool = false,
     pam: MdmaPam = .right_aligned_padded_with0,
