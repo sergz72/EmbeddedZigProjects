@@ -34,6 +34,24 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const bdma = b.addModule("bdma", .{
+        .root_source_file = b.path("../lib/bdma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const dmamux = b.addModule("dmamux", .{
+        .root_source_file = b.path("../lib/dmamux.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usart = b.addModule("usart", .{
+        .root_source_file = b.path("../lib/usart.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const system_timer = b.addModule("system_timer", .{
         .root_source_file = b.path("../../lib/system_timer.zig"),
         .target = target,
@@ -43,13 +61,31 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
+   const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usart_writer = b.addModule("usart_writer", .{
+        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const nucleo = b.addModule("nucleo", .{
         .root_source_file = b.path("../lib/nucleo.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rcc", .module = rcc },
-            .{ .name = "gpio", .module = gpio }
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "bdma", .module = bdma },
+            .{ .name = "usart", .module = usart },
+            .{ .name = "dmamux", .module = dmamux },
+            .{ .name = "dma_sender", .module = dma_sender },
+            .{ .name = "usart_writer", .module = usart_writer },
+            .{ .name = "system_timer", .module = system_timer }
         },
     });
 

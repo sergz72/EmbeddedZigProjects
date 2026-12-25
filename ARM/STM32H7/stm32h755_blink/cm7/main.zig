@@ -8,14 +8,11 @@ export fn SystemInit() callconv(.c) void {
 export fn main() callconv(.c) noreturn {
     hal.init_core0();
     while (true) {
-        nucleo.led_green_on();
+        nucleo.ledGreenOn();
         system_timer.delayms(1000);
-        nucleo.led_green_off();
+        nucleo.ledGreenOff();
         system_timer.delayms(1000);
     }
-}
-
-export fn __libc_init_array() callconv(.c) void {
 }
 
 export fn ExitRun0Mode() callconv(.c) void {

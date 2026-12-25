@@ -11,6 +11,7 @@ const nvic = @import("nvic");
 const interrupts = @import("interrupts");
 const cpu = @import("cpu");
 const usart_writer = @import("usart_writer");
+const dmamux = @import("dmamux");
 
 const LED_GREEN_PB0_PIN = 0;
 const LED_GREEN_PB0_PIN_MASK = 1 << LED_GREEN_PB0_PIN;
@@ -166,9 +167,10 @@ pub fn initButton() void {
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
     try dma_sender_instance.init(buffer_size, allocator);
-    rcc.rcc.hpenr.ahb1.gpdma1en = true;
-    bdma.bdma.channels[0].initMemoryToPeripheral8(@intFromPtr(&USART_INSTANCE.tdr), .usart3_tx);
-    nvic.enableInterrupt(interrupts.Interrupt.GPDMA1_Channel0.toU8());
+    rcc.rcc.hpenr.ahb1.bdmaen = true;
+    bdma.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.tdr));
+    //todo: dmamux
+    nvic.enableInterrupt(interrupts.Interrupt.BDMA_Channel0.toU8());
 }
 
 pub fn initUsart(baud: u32, callback: *const fn(u8) void, use_dma: bool) void {
@@ -243,16 +245,6 @@ pub fn init(led_green_pa5: bool, cpu_frequency: usize, pll_characteristics: rcc.
     initButton();
 }
 
-export fn USART3_IRQHandler() callconv(.c) void {
-    if (USART_INSTANCE.isr.ore) {
-        _ = USART_INSTANCE.rdr;
-        return;
-    }
-    while (USART_INSTANCE.isr.rxfne) {
-        usart_callback(@truncate(USART_INSTANCE.rdr));
-    }
-}
-
 pub fn usartWrite(byte: u8) void {
     USART_INSTANCE.write(byte);
 }
@@ -271,10 +263,20 @@ pub fn usartFlushDma() void {
 }
 
 fn usartDmaStart(data: []const u8) void {
-    bdma.bdma.channels[0].startTransferMemoryToPeripheral8(data);
+    bdma.startTransferMemoryToPeripheral8(0, data);
+}
+
+export fn USART3_IRQHandler() callconv(.c) void {
+    if (USART_INSTANCE.isr.ore) {
+        _ = USART_INSTANCE.rdr;
+        return;
+    }
+    while (USART_INSTANCE.isr.rxne) {
+        usart_callback(@truncate(USART_INSTANCE.rdr));
+    }
 }
 
 export fn BDMA_Channel0_IRQHandler() callconv(.c) void {
-    bdma.bdma.channels[0].clearInterruptFlags();
+    bdma.clearInterruptFlags(0);
     dma_sender_instance.dmaDone();
 }

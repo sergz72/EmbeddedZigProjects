@@ -17,13 +17,13 @@ pub const DmamuxCcr = bitpack struct(u32) {
     se: bool = false,
     spol: DmamuxPol = .no_event,
     nbreq: u5 = 0,
-    sync_id: u3 = 0,
-    reserved2: u5 = 0,
+    sync_id: u5 = 0,
+    reserved2: u3 = 0,
 };
 
 pub const DmamuxRcr = bitpack struct(u32) {
-    sig_id: u3 = 0,
-    reserved0: u5 = 0,
+    sig_id: u5 = 0,
+    reserved0: u3 = 0,
     oie: bool = false,
     reserved1: u7 = 0,
     ge: bool = false,

@@ -36,7 +36,7 @@ pub const BdmaCcr = bitpack struct(u32) {
     tcie: bool = false,
     htie: bool = false,
     teie: bool = false,
-    dir: bool = false,
+    read_from_memory: bool = false,
     circ: bool = false,
     pinc: bool = false,
     minc: bool = false,
@@ -58,8 +58,40 @@ pub const BdmaChannel = extern struct {
 pub const Bdma = extern struct {
     isr: BdmaIr,
     ifcr: BdmaIr,
-    ch: [8]BdmaChannel
+    channels: [8]BdmaChannel
 };
+
+pub fn initMemoryToPeripheral8(channel_no: u3, peripheral_address: u32) void {
+    const channel = &bdma.channels[channel_no];
+    channel.ccr = BdmaCcr{.tcie = true, .teie = true, .minc = true, .read_from_memory = true};
+    channel.cpar = peripheral_address;
+}
+
+pub fn clearInterruptFlags(channel_no: u3) void {
+    switch (channel_no) {
+        0 => bdma.ifcr.ch1 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        1 => bdma.ifcr.ch2 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        2 => bdma.ifcr.ch3 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        3 => bdma.ifcr.ch4 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        4 => bdma.ifcr.ch5 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        5 => bdma.ifcr.ch6 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        6 => bdma.ifcr.ch7 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+        7 => bdma.ifcr.ch8 = Bdmaf{.gif = true, .tcif = true, .htif = true, .teif = true},
+    }
+}
+
+pub fn startTransferMemoryToPeripheral8(channel_no: u3, data: []const u8) void {
+    const channel = &bdma.channels[channel_no];
+    clearInterruptFlags(channel_no);
+    channel.cm0ar = @intFromPtr(data.ptr);
+    channel.cndtr = @truncate(data.len);
+    channel.ccr.en = true;
+}
+
+pub fn disable(channel_no: u3) void {
+    const channel = &bdma.channels[channel_no];
+    channel.ccr.en = false;
+}
 
 pub const bdma: *volatile Bdma = @ptrFromInt(BDMA_BASE);
 
