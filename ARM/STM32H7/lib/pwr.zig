@@ -163,6 +163,18 @@ pub const Pwr = extern struct {
     wkupepr: PwrWkupepr,
 };
 
+pub fn setVos(value: PwrD3crVos) void {
+    pwr.d3cr = PwrD3cr{.vos = value};
+}
+
+pub fn unlockBackupDomain() void {
+    pwr.cr1.dbp = true;
+}
+
+pub fn lockBackupDomain() void {
+    pwr.cr1.dbp = false;
+}
+
 pub const pwr: *volatile Pwr = @ptrFromInt(PWR_BASE);
 
 test "sizeof test" {

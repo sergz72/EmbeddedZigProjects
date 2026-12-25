@@ -160,7 +160,7 @@ pub const RccD2Cfgr = bitpack struct(u32) {
 
 pub const RccD3Cfgr = bitpack struct(u32) {
     reserved: u4 = 0,
-    d23ppre: RccCfgrPpre = .off,
+    d3ppre: RccCfgrPpre = .off,
     reserved3: u25 = 0
 };
 
@@ -744,9 +744,11 @@ pub const RccInit = struct {
     },
     hsebypass: bool = false,
     hpre: RccD1CfgrPre = .off,
+    cpre: RccD1CfgrPre = .off,
     ppre1: RccCfgrPpre = .off,
     ppre2: RccCfgrPpre = .off,
-    ppre3: RccCfgrPpre = .off
+    ppre3: RccCfgrPpre = .off,
+    ppre4: RccCfgrPpre = .off
 };
 
 pub const RccError = error{
@@ -943,41 +945,44 @@ pub fn init(config: *const RccInit) RccError!void {
 
     hseOn(config.hsebypass);
 
-    const hclk_frequency = config.pll1_init.pllp_frequency / config.hpre.toInt();
+    const cpu_frequency = config.pll1_init.pllp_frequency / config.cpre.toInt();
+    const axi_frequency = cpu_frequency / config.hpre.toInt();
 
     var flash_latency: u4 = 0;
-    if (hclk_frequency > 100000000)
+    if (cpu_frequency > 200000000)
     {
-        if (hclk_frequency <= 150000000) {
+        if (cpu_frequency <= 300000000) {
             pwr.setVos(.scale2);
-            flash_latency = calculateFlashLatencyVos2(hclk_frequency);
-        }
-        else if (hclk_frequency <= 200000000) {
+            flash_latency = calculateFlashLatencyVos2(axi_frequency);
+        } else {
             pwr.setVos(.scale1);
-            flash_latency = calculateFlashLatencyVos1(hclk_frequency);
-        }
-        else {
-            pwr.setVos(.scale0);
-            flash_latency = calculateFlashLatencyVos0(hclk_frequency);
+            flash_latency = calculateFlashLatencyVos1(axi_frequency);
         }
     }
     else {
         pwr.setVos(.scale3);
-        flash_latency = calculateFlashLatencyVos3(hclk_frequency);
+        flash_latency = calculateFlashLatencyVos3(axi_frequency);
     }
 
     rcc.d1cfgr = RccD1Cfgr{
         .hpre = config.hpre,
-        .ppre1 = config.ppre1,
-        .ppre2 = config.ppre2,
-        .ppre3 = config.ppre3
+        .d1ppre = config.ppre3,
+        .d1cpre = config.cpre,
+    };
+
+    rcc.d2cfgr = RccD2Cfgr{
+        .d2ppre1 = config.ppre1,
+        .d2ppre2 = config.ppre2,
+    };
+
+    rcc.d3cfgr = RccD3Cfgr{
+        .d3ppre = config.ppre4,
     };
 
     try pllInit(.pll1, &config.pll1_init);
 
-    const wrhighfreq: u2 = @truncate(flash_latency / 2);
+    const wrhighfreq: u2 = calculateWrhighfreq(flash_latency, axi_frequency);
     flash.flash.acr = flash.FlashAcr{
-        .prften = true,
         .wrhighfreq = wrhighfreq,
         .latency = flash_latency
     };
@@ -988,12 +993,15 @@ pub fn init(config: *const RccInit) RccError!void {
 pub fn getResetCause() []const u8 {
     const rsr = rcc.rsr;
     rcc.rsr.rmvf = true; // Clear reset flags after reading
-    if (rsr.lpwrrstf) return "Low Power Reset";
-    if (rsr.wwdgrstf) return "WWDG Reset";
-    if (rsr.iwdgrstf) return "IWDG Reset";
-    if (rsr.sftrstf) return "Software Reset";
+    if (rsr.d1rstf) return "D1 domain on Reset";
+    if (rsr.d2rstf) return "D2 domain on Reset";
     if (rsr.borrstf) return "BOR Reset";
     if (rsr.pinrstf) return "PIN Reset";
+    if (rsr.porrstf) return "Power on Reset";
+    if (rsr.sftrrstf) return "Software Reset";
+    if (rsr.iwdg1rstf) return "IWDG1 Reset";
+    if (rsr.wwdg1rstf) return "WWDG1 Reset";
+    if (rsr.lpwrrstf) return "Low Power Reset";
     return "Unknown Reset Cause";
 }
 
@@ -1007,20 +1015,25 @@ pub fn backupDomainReset() void {
     rcc.bdcr.vswrst = false;
 }
 
-fn calculateFlashLatencyVos3(hclk: usize) u4 {
-  return @truncate((hclk - 1) / 20000000);
+fn calculateWrhighfreq(flash_latency: u4, faxi: usize) u2 {
+    switch (flash_latency) {
+        0 => return 0,
+        1 => return 1,
+        2 => return if (faxi > 185000000) 2 else 1,
+        else => return 2,
+    }
+}
+
+fn calculateFlashLatencyVos3(faxi: usize) u4 {
+  return @truncate((faxi - 1) / 45000000);
 }
 
 fn calculateFlashLatencyVos2(hclk: usize) u4 {
-  return @truncate((hclk - 1) / 30000000);
+  return @truncate((hclk - 1) / 55000000);
 }
 
 fn calculateFlashLatencyVos1(hclk: usize) u4 {
-  return @truncate((hclk - 1) / 34000000);
-}
-
-fn calculateFlashLatencyVos0(hclk: usize) u4 {
-  return @truncate((hclk - 1) / 42000000);
+  return @truncate((hclk - 1) / 70000000);
 }
 
 pub const rcc: *volatile Rcc = @ptrFromInt(RCC_BASE);
