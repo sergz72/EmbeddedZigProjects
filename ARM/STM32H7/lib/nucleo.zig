@@ -33,6 +33,11 @@ const LED_RED_PIN_MASK = 1 << LED_RED_PIN;
 const LED_RED_PIN_CLR_MASK = 0x10000 << LED_RED_PIN;
 const LED_RED_PORT = gpio.gpiob;
 
+const LED_GPIO_INIT: gpio.GpioInit = .{
+    .mode = .output,
+    .speed = .low
+};
+
 const BUTTON_PIN = 13;
 const BUTTON_PIN_MASK = 1 << BUTTON_PIN;
 const BUTTON_PORT = gpio.gpioc;
@@ -148,26 +153,22 @@ pub fn initLeds(led_green_pa5: bool) void {
     rcc.rcc.enr[0].hp.ahb4.gpiob = true;
     rcc.rcc.enr[0].hp.ahb4.gpioe = true;
     led_green_alternate = led_green_pa5;
-    var gpio_init: gpio.GpioInit = .{
-        .pins = if (led_green_pa5) LED_GREEN_PA5_PIN_MASK else LED_GREEN_PB0_PIN_MASK,
-        .mode = .output,
-        .speed = .low
-    };
-    if (led_green_pa5) LED_GREEN_PA5_PORT.init(&gpio_init) else LED_GREEN_PB0_PORT.init(&gpio_init);
-    gpio_init.pins = LED_YELLOW_PIN_MASK;
-    LED_YELLOW_PORT.init(&gpio_init);
-    gpio_init.pins = LED_RED_PIN_MASK;
-    LED_RED_PORT.init(&gpio_init);
+    if (led_green_pa5)
+        LED_GREEN_PA5_PORT.init(LED_GREEN_PA5_PIN_MASK, &LED_GPIO_INIT)
+    else
+        LED_GREEN_PB0_PORT.init(LED_GREEN_PB0_PIN_MASK, &LED_GPIO_INIT);
+    LED_YELLOW_PORT.init(LED_YELLOW_PIN_MASK, &LED_GPIO_INIT);
+    LED_RED_PORT.init(LED_RED_PIN_MASK, &LED_GPIO_INIT);
 }
 
 pub fn initButton() void {
-    rcc.rcc.hpenr.ahb2.gpiocen = true;
-    BUTTON_PORT.init(BUTTON_PIN_MASK, BUTTON_GPIO_INIT);
+    rcc.rcc.enr[0].hp.ahb2.gpiocen = true;
+    BUTTON_PORT.init(BUTTON_PIN_MASK, &BUTTON_GPIO_INIT);
 }
 
 pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutOfMemory}!void {
     try dma_sender_instance.init(buffer_size, allocator);
-    rcc.rcc.hpenr.ahb1.bdmaen = true;
+    rcc.rcc.enr[0].hp.ahb1.bdmaen = true;
     bdma.initMemoryToPeripheral8(0, @intFromPtr(&USART_INSTANCE.tdr));
     //todo: dmamux
     nvic.enableInterrupt(interrupts.Interrupt.BDMA_Channel0.toU8());
@@ -175,46 +176,46 @@ pub fn usartDmaInit(buffer_size: usize, allocator: std.mem.Allocator) error{OutO
 
 pub fn initUsart(baud: u32, callback: *const fn(u8) void, use_dma: bool) void {
     usart_callback = callback;
-    rcc.rcc.hpenr.ahb2.gpioden = true;
-    rcc.rcc.hpenr.apb1l.usart3en = true;
+    rcc.rcc.enr[0].hp.ahb4.gpiod = true;
+    rcc.rcc.enr[0].hp.apb1l.usart3 = true;
     var init_data: gpio.GpioInit = .{
         .mode = .alternate,
         .speed = .very_high,
         .alternate = 7
     };
-    USART_PORT.init(USART_TX_PIN_MASK, init_data); // TX
+    USART_PORT.init(USART_TX_PIN_MASK, &init_data); // TX
     init_data.pull = .pullup;
-    USART_PORT.init(USART_RX_PIN_MASK, init_data); // RX
+    USART_PORT.init(USART_RX_PIN_MASK, &init_data); // RX
     if (use_dma) {
-        USART_INSTANCE.initDma(baud, cpu.cpu.pclk1_frequency);
+        USART_INSTANCE.initDma(baud, cpu.cpu.apb1_frequency);
         usart_writer.usart_writer.writeCharFunc = usartWriteDma;
         usart_writer.usart_writer.writeFlushFunc = usartFlushDma;
     } else {
-        USART_INSTANCE.init(baud, cpu.cpu.pclk1_frequency);
+        USART_INSTANCE.init(baud, cpu.cpu.apb1_frequency);
         usart_writer.usart_writer.writeCharFunc = usartWrite;
     }
     nvic.enableInterrupt(interrupts.Interrupt.USART3.toU8());
 }
 
 pub fn initArduinoI2c() void {
-    rcc.rcc.hpenr.ahb2.gpioben = true;
-    rcc.rcc.hpenr.apb1l.i2c1en = true;
+    rcc.rcc.enr[0].hp.ahb2.gpioben = true;
+    rcc.rcc.enr[0].hp.apb1l.i2c1en = true;
     I2C_PORT.init(I2C_SCL_PIN_MASK | I2C_SDA_PIN_MASK, I2C_PINS_INIT);
-    I2C_INSTANCE.initMaster(I2C_SPEED, cpu.cpu.pclk1_frequency) catch {
+    I2C_INSTANCE.initMaster(I2C_SPEED, cpu.cpu.apb1_frequency) catch {
         while (true) {}
     };
 }
 
 pub fn initArduinoSPI(spi_baud: usize, comm: spi.Comm) void {
-    rcc.rcc.hpenr.ahb2.gpioaen = true;
-    rcc.rcc.hpenr.ahb2.gpioben = true;
-    rcc.rcc.hpenr.ahb2.gpioden = true;
-    rcc.rcc.hpenr.ahb2.gpiogen = true;
-    rcc.rcc.hpenr.apb2.spi1en = true;
+    rcc.rcc.enr[0].hp.ahb2.gpioaen = true;
+    rcc.rcc.enr[0].hp.ahb2.gpioben = true;
+    rcc.rcc.enr[0].hp.ahb2.gpioden = true;
+    rcc.rcc.enr[0].hp.ahb2.gpiogen = true;
+    rcc.rcc.enr[0].hp.apb2.spi1en = true;
     SPI_TX_PORT.init(SPI_TX_PIN_MASK, SPI_OUT_PINS_INIT);
     SPI_CLK_PORT.init(SPI_CLK_PIN_MASK, SPI_OUT_PINS_INIT);
     SPI_RX_PORT.init(SPI_RX_PIN_MASK, SPI_RX_PIN_INIT);
-    SPI_INSTANCE.initMasterSoftwareCs(spi_baud, cpu.cpu.pclk2_frequency, comm);
+    SPI_INSTANCE.initMasterSoftwareCs(spi_baud, cpu.cpu.apb2_frequency, comm);
     SPI_CS_PORT.setPins(SPI_CS_PIN_MASK); // cs is 1
     SPI_CS_PORT.init(SPI_CS_PIN_MASK, SPI_CS_PIN_INIT);
 }
@@ -233,9 +234,7 @@ pub fn initClock(cpu_frequency: usize, pll_characteristics: rcc.PllCharacteristi
     rcc.init(&rcc_init) catch {
         while (true) {}
     };
-    cpu.cpu.current_frequency = cpu_frequency;
-    cpu.cpu.pclk1_frequency = cpu_frequency;
-    cpu.cpu.pclk2_frequency = cpu_frequency;
+    cpu.setAll(cpu_frequency);
 } 
 
 pub fn init(led_green_pa5: bool, cpu_frequency: usize, pll_characteristics: rcc.PllCharacteristics) void {

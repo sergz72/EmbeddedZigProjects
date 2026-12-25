@@ -31,11 +31,10 @@ pub const GpioPupdr = enum(u32) {
 };
 
 pub const GpioInit = struct {
-    pins: u16,
     mode: GpioMode,
     speed: GpioSpeed,
-    pupdr: GpioPupdr = .floating,
-    alternate_function: u4 = 0,
+    pull: GpioPupdr = .floating,
+    alternate: u4 = 0,
     open_drain: bool = false
 };
 
@@ -50,8 +49,8 @@ pub const Gpio = extern struct {
     lckr: u32,
     afr: [2]u32,
 
-    pub fn init(self: *volatile Gpio, init_data: *const GpioInit) void {
-        var pin_mask = init_data.pins;
+    pub fn init(self: *volatile Gpio, pins: u16, init_data: *const GpioInit) void {
+        var pin_mask = pins;
         var mask4: u32 = 0x0F;
         var mask2: u32 = 3;
         var mask1: u32 = 1;
@@ -75,8 +74,8 @@ pub const Gpio = extern struct {
                 if (init_data.open_drain)
                     otyper |= @as(u32, 1) << shift1;
                 ospeedr |= @intFromEnum(init_data.speed) << shift2;
-                pupdr |= @intFromEnum(init_data.pupdr) << shift2;
-                afr[afr_idx] |= @as(u32, init_data.alternate_function) << shift4;
+                pupdr |= @intFromEnum(init_data.pull) << shift2;
+                afr[afr_idx] |= @as(u32, init_data.alternate) << shift4;
             }
             pin_mask >>= 1;
             if (pin_mask == 0)

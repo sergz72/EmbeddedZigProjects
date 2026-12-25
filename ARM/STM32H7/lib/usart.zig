@@ -149,7 +149,7 @@ pub const UsartIsr = bitpack struct(u32) {
     idle: bool,
     rxne: bool,
     tc: bool,
-    txe: bool,
+    txfnf: bool,
     lbdf: bool,
     ctsif: bool,
     cts: bool,
@@ -226,7 +226,7 @@ pub const Usart = extern struct {
 
     pub fn init(self: *volatile Usart, baud_rate: u32, apbclock: u32) void {
         self.brr = apbclock / baud_rate;
-        self.cr1 = UsartCr1{.ue = true, .te = true, .re = true, .rxfneie = true, .fifoen = true};
+        self.cr1 = UsartCr1{.ue = true, .te = true, .re = true, .rxneie = true, .fifoen = true};
     }
 
     pub fn initDma(self: *volatile Usart, baud_rate: u32, apbclock: u32) void {

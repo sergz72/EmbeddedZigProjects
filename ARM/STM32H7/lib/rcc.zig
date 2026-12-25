@@ -799,8 +799,8 @@ pub const Rcc = extern struct {
 };
 
 pub fn lsiOn() void {
-    rcc.bdcr.lsion = true;
-    while (!rcc.bdcr.lsirdy) {
+    rcc.csr.lsion = true;
+    while (!rcc.csr.lsirdy) {
         asm volatile("nop");
     }
 }
@@ -991,17 +991,17 @@ pub fn init(config: *const RccInit) RccError!void {
 }
 
 pub fn getResetCause() []const u8 {
-    const rsr = rcc.rsr;
-    rcc.rsr.rmvf = true; // Clear reset flags after reading
+    const rsr = rcc.enr[0].rsr;
+    rcc.enr[0].rsr.rmvf = true; // Clear reset flags after reading
     if (rsr.d1rstf) return "D1 domain on Reset";
     if (rsr.d2rstf) return "D2 domain on Reset";
     if (rsr.borrstf) return "BOR Reset";
-    if (rsr.pinrstf) return "PIN Reset";
     if (rsr.porrstf) return "Power on Reset";
-    if (rsr.sftrrstf) return "Software Reset";
+    if (rsr.sftrstf) return "Software Reset";
     if (rsr.iwdg1rstf) return "IWDG1 Reset";
     if (rsr.wwdg1rstf) return "WWDG1 Reset";
     if (rsr.lpwrrstf) return "Low Power Reset";
+    if (rsr.pinrstf) return "PIN Reset";
     return "Unknown Reset Cause";
 }
 

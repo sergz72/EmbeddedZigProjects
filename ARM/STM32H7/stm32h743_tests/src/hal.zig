@@ -2,22 +2,63 @@ const std = @import("std");
 const board = @import("board");
 const rcc = @import("rcc");
 const system_timer = @import("system_timer");
+const tim = @import("tim");
+const shell = @import("shell");
+const iwdg = @import("iwdg");
+const scb = @import("scb");
+const cpu = @import("cpu");
+const nvic = @import("nvic");
+const interrupts = @import("interrupts");
+
+const TIMER_INSTANCE = tim.tim7;
+
+const RTC_TIMEOUT = 100000;
 
 var led_green_status: bool = undefined;
 var led_red_status: bool = undefined;
 var led_yellow_status: bool = undefined;
+pub var timer_interrupt: bool = undefined;
+pub var sh: *shell.Shell = undefined;
 
 pub const panic = std.debug.no_panic;
 
 export fn ExitRun0Mode() callconv(.c) void {
 }
 
+fn usartCallback(c: u8) void {
+    sh.processChar(0, c);
+}
+
+fn initClock() void {
+    rcc.hsi48On();
+    rcc.lsiOn();
+}
+
+fn initTimer() void {
+    rcc.rcc.enr[0].hp.apb1l.tim7 = true;
+    TIMER_INSTANCE.psc = @truncate(cpu.cpu.apb1_frequency / 10000 - 1);
+    TIMER_INSTANCE.arr = 10000 - 1; //1 second interval
+    TIMER_INSTANCE.dier = .{.uie = true};
+    nvic.enableInterrupt(interrupts.Interrupt.TIM7.toU8());
+    timer_interrupt = false;
+}
+
 export fn SystemInit() callconv(.c) void {
     led_green_status = false;
     led_red_status = false;
     led_yellow_status = false;
+    initClock();
     system_timer.delayInit(system_timer.init_div8);
     board.initLeds(false);
+    board.initUsart(115200, &usartCallback, false);
+    initTimer();
+    if (!iwdg.iwdg1.init(10000)) {
+        while (true) {}
+    }
+}
+
+pub inline fn startTimer() void {
+    TIMER_INSTANCE.cr1 = .{.cen = true, .arpe = true};
 }
 
 pub fn ledGreenToggle() void {
@@ -44,5 +85,25 @@ pub fn ledYellowToggle() void {
         board.ledYellowOn();
     } else {
         board.ledYellowOff();
+    }
+}
+
+pub fn reboot() void {
+    scb.reboot();
+}
+
+pub fn wdtReset() void {
+    iwdg.iwdg1.reload();
+}
+
+pub fn getResetCause() []const u8 {
+    return rcc.getResetCause();
+}
+
+export fn TIM7_IRQHandler() callconv(.c) void {
+    if (TIMER_INSTANCE.sr.uif) {
+        timer_interrupt = true;
+        // clear interrupt flag
+        TIMER_INSTANCE.sr = tim.TimSr{};
     }
 }

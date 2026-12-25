@@ -85,6 +85,12 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const tim = b.addModule("tim", .{
+        .root_source_file = b.path("../lib/tim.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const iwdg = b.addModule("iwdg", .{
         .root_source_file = b.path("../lib/iwdg.zig"),
         .target = target,
@@ -148,7 +154,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "dma_sender", .module = dma_sender },
             .{ .name = "usart_writer", .module = usart_writer },
             .{ .name = "system_timer", .module = system_timer },
-            .{ .name = "bdma", .module = bdma }
+            .{ .name = "bdma", .module = bdma },
+            .{ .name = "cpu", .module = cpu }
         },
     });
 
@@ -180,10 +187,13 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "board", .module = board },
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "shell", .module = shell },
+            .{ .name = "nvic", .module = nvic },
             .{ .name = "interrupts", .module = interrupts },
             .{ .name = "scb", .module = scb },
             .{ .name = "rtc", .module = rtc },
             .{ .name = "iwdg", .module = iwdg },
+            .{ .name = "tim", .module = tim },
+            .{ .name = "cpu", .module = cpu }
         },
     });
 
