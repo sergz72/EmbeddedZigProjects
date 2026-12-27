@@ -1,0 +1,31 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "ESP32-C3 debug",
+            "type": "cppdbg",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "program": "${workspaceFolder}/zig-out/bin/esp32c3_blink.elf",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/home/sergzz/.espressif/tools/riscv32-esp-elf-gdb/17.1_20260402/riscv32-esp-elf-gdb/bin/riscv32-esp-elf-gdb",
+            "miDebuggerServerAddress": "localhost:3333",
+            "debugServerPath": "/opt/openocd/openocd_esp32/bin/openocd",
+            "debugServerArgs": "-c \"set ESP_RTOS none\" -f board/esp32c3-builtin.cfg",
+            "serverStarted": "Listening on port 3333",
+            "filterStderr": true,
+            "hardwareBreakpoints": { "require": true, "limit": 8 },
+            "postRemoteConnectCommands": [
+                { "text": "monitor program_esp ${workspaceFolder}/zig-out/bin/esp32c3_blink.bin 0x0 verify" },
+                { "text": "monitor reset halt" },
+                { "text": "-break-insert -h main" }
+            ],
+            "setupCommands": [
+                { "text": "set architecture riscv:rv32" },
+                { "text": "set mem inaccessible-by-default off" },
+                { "text": "set disassemble-next-line off" }
+            ]
+        }
+    ]
+}
+
