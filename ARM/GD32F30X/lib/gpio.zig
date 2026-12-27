@@ -6,18 +6,22 @@ const GPIOE_BASE: usize = 0x40011800;
 const GPIOF_BASE: usize = 0x40011C00;
 const GPIOG_BASE: usize = 0x40012000;
 
-pub const GpioModeInput: u32 = 0;
-pub const GpioModeOutputMidSpeed: u32 = 1;
-pub const GpioModeOutputSlowSpeed: u32 = 2;
-pub const GpioModeOutputFastSpeed: u32 = 3;
+pub const GpioMode = enum(u3) {
+    analog = 0,
+    input_floating = 1,
+    input_pullup_pulldown = 2,
+    output_push_pull = 3,
+    output_open_drain = 4,
+    alternate_push_pull = 5,
+    alternate_open_drain = 6,
+};
 
-pub const GpioCnfInputAnalog: u32 = 0;
-pub const GpioCnfInputFloating: u32 = 4;
-pub const GpioCnfInputPullupPulldown: u32 = 8;
-pub const GpioCnfOutputPushPull: u32 = 0;
-pub const GpioCnfOutputOpenDrain: u32 = 4;
-pub const GpioCnfAlternatePushPull: u32 = 8;
-pub const GpioCnfAlternateOpenDrain: u32 = 12;
+pub const GpioSpeed = enum(u2) {
+    very_high = 0,
+    medium = 1,
+    low = 2,
+    high = 3,
+};
 
 pub const Gpio = extern struct {
     ctl: [2]u32,
@@ -26,31 +30,64 @@ pub const Gpio = extern struct {
     bop: u32,
     bc: u32,
     lock: u32,
+    reserved0: [8]u32,
+    spd: u32,
 
-    fn init(self: *volatile Gpio, pins: u8, mode_and_speed: u32, index: usize) void {
-        if (pins == 0)
-            return;
+    pub fn init(self: *volatile Gpio, pins: u16, mode: GpioMode, speed: GpioSpeed) void {
         var pin_mask = pins;
         var cfgr_mask: u32 = 0x0F;
-        var cfgr = self.ctl[index];
+        var cfgr = self.ctl;
+        var cfgr_idx: usize = 0;
+        var spd = self.spd;
         var shift: u5 = 0;
+        const sp: u32 = switch (speed) {
+            .medium => 1,
+            .low => 2,
+            .high, .very_high => 3,
+        };
+        var spd_val: u32 = if (speed == .very_high) 1 else 0;
+        const mode_and_speed: u32 = switch (mode) {
+            .analog => 0,
+            .input_floating => 4,
+            .input_pullup_pulldown => 8,
+            .output_push_pull => sp,
+            .output_open_drain => sp | 4,
+            .alternate_push_pull => sp | 8,
+            .alternate_open_drain => sp | 0x0C,
+        };
         while (pin_mask != 0) {
             if (pin_mask & 1 != 0) {
-                cfgr &= ~cfgr_mask;
-                cfgr |= mode_and_speed << shift;
+                cfgr[cfgr_idx] &= ~cfgr_mask;
+                cfgr[cfgr_idx] |= mode_and_speed << shift;
+                if (spd_val != 0) {
+                    spd |= spd_val;
+                } else {
+                    spd &= ~spd_val;
+                }
             }
             pin_mask >>= 1;
+            spd_val <<= 1;
             if (pin_mask == 0)
                 break;
-            cfgr_mask <<= 4;
-            shift += 4;
+            if (shift == 28) {
+                cfgr_idx += 1;
+                shift = 0;
+                cfgr_mask = 0x0F;
+            } else {
+                cfgr_mask <<= 4;
+                shift += 4;
+            }
         }
-        self.ctl[index] = cfgr;
+        self.ctl = cfgr;
+        self.spd = spd;
     }
 
-    pub fn Init(self: *volatile Gpio, pins: u16, mode_and_speed: u32) void {
-        self.init(@truncate(pins), mode_and_speed, 0);
-        self.init(@truncate(pins >> 8), mode_and_speed, 1);
+    pub fn set(self: *volatile Gpio, pins: u16) void {
+        self.bop = pins;
+    }
+
+    pub fn clear(self: *volatile Gpio, pins: u16) void {
+        self.bc = pins;
     }
 };
 
@@ -64,5 +101,5 @@ pub const gpiog: *volatile Gpio = @ptrFromInt(GPIOG_BASE);
 
 test "sizeof test" {
     const std = @import("std");
-    try std.testing.expectEqual(0x1C, @sizeOf(Gpio));
+    try std.testing.expectEqual(0x40, @sizeOf(Gpio));
 }
