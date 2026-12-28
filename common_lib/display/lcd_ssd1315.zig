@@ -41,19 +41,19 @@ const SSD1315_VERTICAL_AND_LEFT_HORIZONTAL_SCROLL = 0x2A;
 
 const SSD1315_I2C_ADDRESS = 0x78;
 
-//const SSD1315_EXTERNALVCC
 const SSD1315_SWITCHCAPVCC = 0x02;
 
 const SSD1315_MAX_CONTRAST = 0x8F;
 
-const SSD1315_COMSCANINC = 0xC0;
-const SSD1315_COMSCANDEC = 0xC8;
+pub const SSD1315_COMSCANINC = 0xC0;
+pub const SSD1315_COMSCANDEC = 0xC8;
 
-const SSD1315_SEGREMAP = 0xA0;
+pub const SSD1315_SEGREMAPINC = 0xA0;
+pub const SSD1315_SEGREMAPDEC = 0xA1;
 
 pub const LcdType = enum(usize) {
     SH1106 = 0,
-    SSD1315 = 1,
+    SSD1306 = 1,
     SSD1315 = 2,
 };
 
@@ -96,7 +96,6 @@ pub const LcdSSD1315 = struct {
             .width = self.init_data.width,
             .height = self.init_data.height,
             .orientation = self.init_data.orientation,
-            .allocator = allocator,
             .getPixelIndexAndBit = getPixelIndexAndBit
         };
         try self.canvas.init(allocator);

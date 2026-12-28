@@ -267,6 +267,8 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "lcd", .module = lcd },
             .{ .name = "font12", .module = font12 },
+            .{ .name = "hal", .module = hal },
+            .{ .name = "system_timer", .module = system_timer },
         }
     });
 
