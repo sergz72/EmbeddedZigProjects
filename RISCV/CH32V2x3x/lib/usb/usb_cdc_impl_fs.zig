@@ -16,6 +16,7 @@ var rx_callback: *const fn (data: []const u8) void = undefined;
 var dma_sender_instance = dma_sender.DmaSender {
     .dma_start = &usbDmaStart,
     .delayms = system_timer.delayms,
+    .get_transfer_length = &getTransferLength,
 };
 
 pub var ep1_buffer: [usb_device.USB_FS_MAX_PACKET_SIZE]u8 align(4) = undefined;
@@ -81,17 +82,13 @@ pub fn flush() void {
     dma_sender_instance.start();
 }
 
-fn usbDmaStart(data: []const u8) usize {
-    @setRuntimeSafety(false);
-    if (data.len <= usb_device.USB_FS_MAX_PACKET_SIZE) {
-        @memcpy(ep3_buffer[0..data.len], data);
-        usbfs.setTxLenAndAck(usb_cdc.DATA_OUT_ENDPOINT, @truncate(data.len));
-        return data.len;
-    } else {
-        @memcpy(&ep3_buffer, data[0..usb_device.USB_FS_MAX_PACKET_SIZE]);
-        usbfs.setTxLenAndAck(usb_cdc.DATA_OUT_ENDPOINT, usb_device.USB_FS_MAX_PACKET_SIZE);
-        return usb_device.USB_FS_MAX_PACKET_SIZE;
-    }
+fn getTransferLength(len: usize) usize {
+    return if (len > usb_device.USB_FS_MAX_PACKET_SIZE) usb_device.USB_FS_MAX_PACKET_SIZE else len;
+}
+
+fn usbDmaStart(data: []const u8) void {
+    @memcpy(ep3_buffer[0..data.len], data);
+    usbfs.setTxLenAndAck(usb_cdc.DATA_OUT_ENDPOINT, @truncate(data.len));
 }
 
 fn USBFSIRQHandler() callconv(.c) void {

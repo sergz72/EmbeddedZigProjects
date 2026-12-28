@@ -1,26 +1,13 @@
 const std = @import("std");
+const rv = std.Target.riscv;
 
 pub fn build(b: *std.Build) !void {
-    var riscv_features_add = std.Target.Cpu.Feature.Set.empty;
-    const riscv_features = std.Target.riscv.Feature;
-
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.i));
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.m));
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.a));
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.c));     // Compressed Instructions
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.f));
-    riscv_features_add.addFeature(@intFromEnum(riscv_features.zicsr));
-
-    var riscv_features_sub = std.Target.Cpu.Feature.Set.empty;
-    riscv_features_sub.addFeature(@intFromEnum(riscv_features.d));
-    riscv_features_sub.addFeature(@intFromEnum(riscv_features.zcf));
-
     const target = b.resolveTargetQuery(.{
         .cpu_arch = .riscv32,
         .os_tag = .freestanding,
-        .abi = .ilp32,
-        .cpu_features_add = riscv_features_add,
-        .cpu_features_sub = riscv_features_sub
+        .abi = .eabi,
+        .cpu_model = .{ .explicit = &rv.cpu.rv32imafc },
+        .cpu_features_add = rv.featureSet(&.{ .i, .m, .a, .c, .f, .xwchc, .zicsr, .zifencei }),
     });
 
     const optimize = b.standardOptimizeOption(.{});
@@ -83,29 +70,14 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
-    const usart = b.addModule("usart", .{
-        .root_source_file = b.path("../lib/usart.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const timer = b.addModule("timer", .{
         .root_source_file = b.path("../lib/timer.zig"),
         .target = target,
         .optimize = optimize
     });
 
-    const rng = b.addModule("rng", .{
-        .root_source_file = b.path("../lib/rng.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "rcc", .module = rcc }
-        },
-    });
-
-    const crc = b.addModule("crc", .{
-        .root_source_file = b.path("../lib/crc.zig"),
+    const flash = b.addModule("flash", .{
+        .root_source_file = b.path("../lib/flash.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -119,56 +91,99 @@ pub fn build(b: *std.Build) !void {
         },
     });
 
-    const flash = b.addModule("flash", .{
-        .root_source_file = b.path("../lib/flash.zig"),
+    const adc = b.addModule("adc", .{
+        .root_source_file = b.path("../lib/adc.zig"),
         .target = target,
         .optimize = optimize
     });
 
-    const bkp = b.addModule("bkp", .{
-        .root_source_file = b.path("../lib/bkp.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "rcc", .module = rcc }
-        },
-    });
-
-    const pwr = b.addModule("pwr", .{
-        .root_source_file = b.path("../lib/pwr.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "rcc", .module = rcc }
-        },
-    });
-
-    const generic_rtc = b.addModule("generic_rtc", .{
-        .root_source_file = b.path("../../../common_lib/rtc/generic_rtc.zig"),
+    const dac = b.addModule("dac", .{
+        .root_source_file = b.path("../lib/dac.zig"),
         .target = target,
         .optimize = optimize
     });
 
-    const rtc = b.addModule("rtc", .{
-        .root_source_file = b.path("../lib/rtc.zig"),
+    const opamp = b.addModule("opa", .{
+        .root_source_file = b.path("../lib/opa.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const i2c = b.addModule("i2c", .{
+        .root_source_file = b.path("../lib/i2c.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "cpu", .module = cpu }
+        } 
+    });
+
+    const board = b.addModule("board", .{
+        .root_source_file = b.path("../lib/weact_board.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "rcc", .module = rcc },
+        },
+    });
+
+    const usb_device = b.addModule("usb_device", .{
+        .root_source_file = b.path("../../../common_lib/usb/usb_device.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usbfs = b.addModule("usbfs", .{
+        .root_source_file = b.path("../lib/usbfs.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
             .{ .name = "rcc", .module = rcc },
-            .{ .name = "bkp", .module = bkp },
-            .{ .name = "pwr", .module = pwr },
-            .{ .name = "generic_rtc", .module = generic_rtc }
+            .{ .name = "gpio", .module = gpio },
+            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "pfic", .module = pfic },
+            .{ .name = "interrupts", .module = interrupts },
+            .{ .name = "usb_device", .module = usb_device },
         },
     });
 
-    const usart_writer = b.addModule("usart_writer", .{
-        .root_source_file = b.path("../../../common_lib/usart_writer.zig"),
+    const usb_cdc = b.addModule("usb_cdc", .{
+        .root_source_file = b.path("../../../common_lib/usb/usb_cdc.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "usb_device", .module = usb_device }
+        },
+    });
+
+    const dma_sender = b.addModule("dma_sender", .{
+        .root_source_file = b.path("../../../common_lib/dma_sender.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const usb_cdc_impl = b.addModule("usb_cdc_impl", .{
+        .root_source_file = b.path("../lib/usb/usb_cdc_impl_fs.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "usbfs", .module = usbfs },
+            .{ .name = "usb_device", .module = usb_device },
+            .{ .name = "usb_cdc", .module = usb_cdc },
+            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "dma_sender", .module = dma_sender },
+        },
+    });
+
+    const usb_writer = b.addModule("usb_writer", .{
+        .root_source_file = b.path("../../../common_lib/usb_writer.zig"),
         .target = target,
         .optimize = optimize
     });
 
     const allocator = b.addModule("allocator", .{
-        .root_source_file = b.path("../../ch32lib/fb_allocator.zig"),
+        .root_source_file = b.path("../../lib/fb_allocator.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -178,43 +193,6 @@ pub fn build(b: *std.Build) !void {
         .target = target,
         .optimize = optimize
     });
-
-    const utils = b.addModule("utils", .{
-        .root_source_file = b.path("../../../common_lib/utils.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const trng_commands = b.addModule("trng_commands", .{
-        .root_source_file = b.path("../../../common_lib/shell_commands/trng_commands.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "shell", .module = shell }
-        }
-    });
-
-    const crc_commands = b.addModule("crc_commands", .{
-        .root_source_file = b.path("../../../common_lib/shell_commands/crc_commands.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "shell", .module = shell },
-            .{ .name = "utils", .module = utils }
-        }
-    });
-
-    const rtc_commands = b.addModule("rtc_commands", .{
-        .root_source_file = b.path("../lib/shell_commands/rtc_commands.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "shell", .module = shell },
-            .{ .name = "generic_rtc", .module = generic_rtc },
-            .{ .name = "rtc", .module = rtc }
-        }
-    });
-
 
     const hal = b.addModule("hal", .{
         .root_source_file = b.path("src/hal.zig"),
@@ -226,17 +204,17 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "afio", .module = afio },
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "timer", .module = timer },
-            .{ .name = "usart", .module = usart },
             .{ .name = "cpu", .module = cpu },
             .{ .name = "pfic", .module = pfic },
             .{ .name = "interrupts", .module = interrupts },
-            .{ .name = "usart_writer", .module = usart_writer },
             .{ .name = "shell", .module = shell },
-            .{ .name = "rng", .module = rng },
-            .{ .name = "crc", .module = crc },
-            .{ .name = "flash", .module = flash },
             .{ .name = "iwdg", .module = iwdg },
-            .{ .name = "rtc", .module = rtc }
+            .{ .name = "flash", .module = flash },
+            .{ .name = "board", .module = board },
+            .{ .name = "adc", .module = adc },
+            .{ .name = "dac", .module = dac },
+            .{ .name = "opa", .module = opamp },
+            .{ .name = "i2c", .module = i2c },
         },
     });
 
@@ -252,19 +230,48 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
-    const flash_commands = b.addModule("flash_commands", .{
-        .root_source_file = b.path("../../../common_lib/shell_commands/flash_commands.zig"),
+    const font = b.addModule("font", .{
+        .root_source_file = b.path("../../../common_lib/display/font.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const font12 = b.addModule("font12", .{
+        .root_source_file = b.path("../../../common_lib/display/fonts/font12.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const lcd_bw = b.addModule("lcd_bw", .{
+        .root_source_file = b.path("../../../common_lib/display/lcd_bw.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "shell", .module = shell },
-            .{ .name = "hal", .module = hal },
-            .{ .name = "utils", .module = utils },
+            .{ .name = "font", .module = font },
+        }
+    });
+
+    const lcd = b.addModule("lcd", .{
+        .root_source_file = b.path("../../../common_lib/display/lcd_ssd1315.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lcd_bw", .module = lcd_bw },
+        }
+    });
+
+    const ui = b.addModule("ui", .{
+        .root_source_file = b.path("src/ui.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lcd", .module = lcd },
+            .{ .name = "font12", .module = font12 },
         }
     });
 
     const riscv_exe = b.addExecutable(.{
-        .name = "ch32v303_tests.elf",
+        .name = "ch32v303_power_supply.elf",
         .root_module = b.createModule(.{
             .root_source_file = b.path("src/main.zig"),
             .target = target,
@@ -273,14 +280,12 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "hal", .module = hal },
                 .{ .name = "shell", .module = shell },
                 .{ .name = "allocator", .module = allocator },
-                .{ .name = "usart_writer", .module = usart_writer },
-                .{ .name = "trng_commands", .module = trng_commands },
-                .{ .name = "rng", .module = rng },
-                .{ .name = "crc", .module = crc },
                 .{ .name = "system_commands", .module = system_commands },
-                .{ .name = "flash_commands", .module = flash_commands },
-                .{ .name = "crc_commands", .module = crc_commands },
-                .{ .name = "rtc_commands", .module = rtc_commands }
+                .{ .name = "usb_cdc_impl", .module = usb_cdc_impl },
+                .{ .name = "usb_writer", .module = usb_writer },
+                .{ .name = "system_timer", .module = system_timer },
+                .{ .name = "lcd", .module = lcd },
+                .{ .name = "ui", .module = ui },
             },
         }),
     });
@@ -288,7 +293,6 @@ pub fn build(b: *std.Build) !void {
     riscv_exe.link_gc_sections = true;
     riscv_exe.function_sections = true;
     riscv_exe.data_sections = true;
-    riscv_exe.link_gc_sections = true;
     //riscv_exe.lto = .full;                     // Whole-program optimization & inlining
 
     riscv_exe.root_module.addAssemblyFile(b.path("../startup_ch32v30x_D8.S"));

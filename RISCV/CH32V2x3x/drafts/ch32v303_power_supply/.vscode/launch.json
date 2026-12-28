@@ -1,0 +1,20 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "OpenOCD",
+            "cwd": "${workspaceFolder}",
+            "executable": "${workspaceFolder}/zig-out/bin/ch32v303_power_supply.elf",
+            "request": "launch",
+            "type": "cortex-debug",
+            "runToEntryPoint": "main",
+            "servertype": "openocd",
+            "serverpath": "/opt/MRS_Toolchain/OpenOCD/OpenOCD/bin/openocd",
+            "gdbPath": "/opt2/riscv-gcc/bin/riscv32-unknown-elf-gdb",
+            "configFiles": [
+                "/opt/MRS_Toolchain/OpenOCD/OpenOCD/bin/wch-riscv.cfg"
+            ],
+            "svdFile": "${workspaceFolder}/../CH32V303xx.svd",
+        }
+    ]
+}

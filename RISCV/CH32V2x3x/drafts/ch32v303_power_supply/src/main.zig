@@ -1,0 +1,71 @@
+const hal = @import("hal");
+const shell = @import("shell");
+const allocator = @import("allocator");
+const usb_cdc_impl = @import("usb_cdc_impl");
+const system_commands = @import("system_commands");
+const usb_writer = @import("usb_writer");
+const system_timer = @import("system_timer");
+
+const shell_init = shell.ShellInit{
+    .max_commands = 50,
+    .max_parameters = 10,
+    .max_parameter_length = 50,
+    .max_command_length = 100,
+    .history_length = 20,
+    .source_init = &.{
+        shell.ShellSourceInit{
+            .writer = &usb_writer.usb_writer.writer,
+            .echo_func = cdcWriteChar
+        }
+    }
+};
+
+fn timerHandler() void {
+    if (!hal.timer_interrupt)
+        return;
+    hal.timer_interrupt = false;
+    hal.ledToggle();
+}
+
+fn cdcWriteChar(c: u8) void {
+    usb_cdc_impl.txChar(c);
+    usb_cdc_impl.flush();
+}
+
+fn cdcRxCallback(data: []const u8) void {
+    for (data) |c| {
+        hal.sh.processChar(0, c);
+    }
+}
+
+export fn main() callconv(.c) noreturn {
+    const a = allocator.buildAllocator();
+
+    const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a, false) catch {
+        while (true){
+            system_timer.delayms(100);
+            hal.ledToggle();
+        }
+    };
+    if (!ok) {
+        while (true) {
+            system_timer.delayms(300);
+            hal.ledToggle();
+        }
+    }
+
+    usb_writer.usb_writer.writeCharFunc = usb_cdc_impl.txChar;
+    usb_writer.usb_writer.writeFlushFunc = usb_cdc_impl.flush;
+
+    hal.sh = shell.Shell.init(&shell_init, a) catch { while (true){} };
+    system_commands.registerCommands(hal.sh, system_timer.delayms) catch { while (true){} };
+
+    hal.startTimer();
+
+    while (true) {
+        asm volatile ("wfi");
+        hal.wdtReset();
+        hal.sh.handler() catch { while (true){} };
+        timerHandler();
+    }
+}

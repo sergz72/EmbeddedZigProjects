@@ -31,6 +31,22 @@ pub const Gpio = extern struct {
         gpio_common.initReg(@truncate(pins), mode_and_speed, &self.cfgr[0]);
         gpio_common.initReg(@truncate(pins >> 8), mode_and_speed, &self.cfgr[1]);
     }
+
+    pub fn set(self: *volatile Gpio, pins: u16) void {
+        self.bshr = @truncate(pins);
+    }
+
+    pub fn clear(self: *volatile Gpio, pins: u16) void {
+        self.bcr = @truncate(pins);
+    }
+
+    pub fn in(self: *volatile Gpio) u32 {
+        return self.indr;
+    }
+
+    pub fn out(self: *volatile Gpio, pins: u32) void {
+        self.outdr = pins;
+    }
 };
 
 pub const gpioa: *volatile Gpio = @ptrFromInt(GPIOA_BASE);
