@@ -1,9 +1,35 @@
 const DAC_BASE: usize = 0x40007400;
 
+pub const DacRd12bdhr = bitpack struct(u32) {
+    dacc1dhr: u12 = 0,
+    reserved0: u4 = 0,
+    dacc2dhr: u12 = 0,
+    reserved1: u4 = 0,
+};
+
+pub const DacLd12bdhr = bitpack struct(u32) {
+    reserved0: u4 = 0,
+    dacc1dhr: u12 = 0,
+    reserved1: u4 = 0,
+    dacc2dhr: u12 = 0,
+};
+
+pub const DacRd8bdhr = bitpack struct(u32) {
+    dacc1dhr: u8 = 0,
+    dacc2dhr: u8 = 0,
+    reserved0: u16 = 0,
+};
+
 pub const DacChannel = extern struct {
     r12bdhr: u32,
     l12bdhr: u32,
     r8bdhr: u32
+};
+
+pub const DacChannel12 = extern struct {
+    r12bdhr: DacRd12bdhr,
+    l12bdhr: DacLd12bdhr,
+    r8bdhr: DacRd8bdhr
 };
 
 pub const DacCtlrChannel = bitpack struct(u13) {
@@ -28,7 +54,7 @@ pub const Dac = extern struct {
     swtr: u32,
     ch1: DacChannel,
     ch2: DacChannel,
-    ch12: DacChannel,
+    ch12: DacChannel12,
     dor: [2]u32
 };
 
