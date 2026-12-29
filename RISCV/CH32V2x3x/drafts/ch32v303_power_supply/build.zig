@@ -118,6 +118,12 @@ pub fn build(b: *std.Build) !void {
         } 
     });
 
+    const dma = b.addModule("dma", .{
+        .root_source_file = b.path("../lib/dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const board = b.addModule("board", .{
         .root_source_file = b.path("../lib/weact_board.zig"),
         .target = target,
@@ -227,6 +233,12 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const ws2812 = b.addModule("ws2812", .{
+        .root_source_file = b.path("../../../common_lib/ws2812_gpio_dma.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
     const hal = b.addModule("hal", .{
         .root_source_file = b.path("src/hal.zig"),
         .target = target,
@@ -249,6 +261,8 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "opa", .module = opamp },
             .{ .name = "i2c", .module = i2c },
             .{ .name = "lcd", .module = lcd },
+            .{ .name = "dma", .module = dma },
+            .{ .name = "ws2812", .module = ws2812 },
         },
     });
 
@@ -290,12 +304,6 @@ pub fn build(b: *std.Build) !void {
         .imports = &.{
             .{ .name = "shell", .module = shell }
         }
-    });
-
-    const ws2812 = b.addModule("ws2812", .{
-        .root_source_file = b.path("../../../common_lib/ws2812_spi.zig"),
-        .target = target,
-        .optimize = optimize
     });
 
     const ws2812_commands = b.addModule("ws2812_commands", .{

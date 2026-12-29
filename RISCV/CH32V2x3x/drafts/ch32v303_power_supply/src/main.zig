@@ -71,6 +71,13 @@ fn cdcRxCallback(data: []const u8) void {
 export fn main() callconv(.c) noreturn {
     const a = allocator.buildAllocator();
 
+    hal.ws2812_instance.init(a) catch { 
+        while (true){
+            system_timer.delayms(50);
+            hal.ledToggle();
+        }
+    };
+
     const ok = usb_cdc_impl.init(&cdcRxCallback, 10240, a, false) catch {
         while (true){
             system_timer.delayms(100);
@@ -97,7 +104,7 @@ export fn main() callconv(.c) noreturn {
     hal.sh = shell.Shell.init(&shell_init, a) catch { @trap(); };
     system_commands.registerCommands(hal.sh, system_timer.delayms) catch { @trap(); };
     i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
-    //ws2812_commands.registerCommands(hal.sh) catch { while (true){} };
+    ws2812_commands.registerCommands(hal.sh) catch { while (true){} };
 
     led_counter = 0;
     hal.startTimer();

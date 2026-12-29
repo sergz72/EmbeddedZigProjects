@@ -16,8 +16,10 @@ const dac = @import("dac");
 const opa = @import("opa");
 const i2c = @import("i2c");
 const lcd = @import("lcd");
+const ws2812 = @import("ws2812");
+const dma = @import("dma");
 
-const TIMER_INSTANCE = timer.gptm4;
+const PERIODIC_TIMER_INSTANCE = timer.gptm4;
 
 const I2C_INSTANCE = i2c.i2c1;
 const I2C_PORT = gpio.gpiob;
@@ -46,10 +48,6 @@ const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
 const KEY_PORT = gpio.gpioa;
 //-----------------------------------------------
-const RGB_LED_PIN = 9;
-const RGB_LED_PIN_MASK = 1 << RGB_LED_PIN;
-const RGB_LED_PORT = gpio.gpiob;
-//-----------------------------------------------
 const OPA1_CH1P_PIN = 0;
 const OPA1_CH1P_PIN_MASK = 1 << OPA1_CH1P_PIN;
 const OPA1_CH1P_PORT = gpio.gpiob;
@@ -70,15 +68,32 @@ const DAC1_OUT_PIN = 4;
 const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
 const DAC1_OUT_PORT = gpio.gpioa;
 
+//-----------------------------------------------
+const RGB_LED_PIN = 9;
+const RGB_LED_PIN_MASK = 1 << RGB_LED_PIN;
+const RGB_LED_PORT = gpio.gpiob;
+//-----------------------------------------------
+const RGB_LED_DMA_CHANNEL = 3 - 1;
+const RGB_LED_DMA_INSTANCE = dma.dma1;
+//-----------------------------------------------
+const RGB_LED_TIMER_INSTANCE = timer.gptm3;
+
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
 var led_status: bool = undefined;
+pub var ws2812_instance = ws2812.Ws2812GpioDma{
+    .dma_start = ws2812DmaStart,
+    .dma_busy = ws2812DmaBusy,
+    .delayms = system_timer.delayms,
+    .led_count = 1,
+    .dout_bit = RGB_LED_PIN
+};
 
 fn TIM4IRQHandler() callconv(.c) void {
-    if (TIMER_INSTANCE.intfr.uif) {
+    if (PERIODIC_TIMER_INSTANCE.intfr.uif) {
         timer_interrupt = true;
         // clear interrupt flag
-        TIMER_INSTANCE.intfr = timer.TimerIntfr{};
+        PERIODIC_TIMER_INSTANCE.intfr = timer.TimerIntfr{};
     }
 }
 
@@ -91,10 +106,26 @@ export fn TIM4_IRQHandler() callconv(.naked) void {
     );
 }
 
-fn initTimer() void {
-    TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
-    TIMER_INSTANCE.atrlr.value16 = 1000 - 1; //0.1 second interval
-    TIMER_INSTANCE.dmaintenr = timer.TimerDmaIntEnr{.uie = true};
+fn DMA1_Channel3IRQHandler() callconv(.c) void {
+    setRGBLedDoutLow();
+    stopRGBLedTimer();
+    RGB_LED_DMA_INSTANCE.clearInterruptFlags3();
+    RGB_LED_DMA_INSTANCE.channels[RGB_LED_DMA_CHANNEL].cfgr.en = false;
+}
+
+export fn DMA1_Channel3_IRQHandler() callconv(.naked) void {
+    asm volatile(
+        \\ call %[handler_fn]
+        \\ mret
+        :
+        : [handler_fn] "i" (&DMA1_Channel3IRQHandler)
+    );
+}
+
+fn initPeriodicTimer() void {
+    PERIODIC_TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
+    PERIODIC_TIMER_INSTANCE.atrlr.value16 = 1000 - 1; //0.1 second interval
+    PERIODIC_TIMER_INSTANCE.dmaintenr = timer.TimerDmaIntEnr{.uie = true};
     pfic.interruptEnable(interrupts.Interrupt.TIM4.toU8());
     timer_interrupt = false;
 }
@@ -139,24 +170,47 @@ fn initDac() void {
     //todo
 }
 
+pub fn initDma() void {
+    rcc.rcc.ahbpcenr.dma1en = true;
+    RGB_LED_DMA_INSTANCE.clearInterruptFlags3();
+    RGB_LED_DMA_INSTANCE.channels[RGB_LED_DMA_CHANNEL].initMemoryToPeripheral32(@intFromPtr(&RGB_LED_PORT.bshr));
+    pfic.interruptEnable(interrupts.Interrupt.DMA1_Channel3.toU8());
+}
+
+fn initDmaTimer() void {
+    RGB_LED_TIMER_INSTANCE.psc = 0;
+    RGB_LED_TIMER_INSTANCE.atrlr.value16 = @truncate(cpu.cpu.current_frequency / 2500000 - 1);
+    RGB_LED_TIMER_INSTANCE.dmaintenr = timer.TimerDmaIntEnr{.ude = true};
+}
+
 export fn SystemInit() callconv(.c) void {
     led_status = false;
     initClock();
     board.init();
     system_timer.delayInit();
     initGpio();
-    initTimer();
+    initPeriodicTimer();
     initI2c();
     initOpa1();
     initOpa2();
     initDac();
+    initDma();
+    initDmaTimer();
     if (!iwdg.init(10000)) {
         while (true) {}
     }
 }
 
 pub inline fn startTimer() void {
-    TIMER_INSTANCE.ctlr1 = timer.TimerCtlr1{.cen = true, .apre = true};
+    PERIODIC_TIMER_INSTANCE.ctlr1 = timer.TimerCtlr1{.cen = true, .apre = true};
+}
+
+pub inline fn startRGBLedTimer() void {
+    RGB_LED_TIMER_INSTANCE.ctlr1 = timer.TimerCtlr1{.cen = true, .apre = true};
+}
+
+pub inline fn stopRGBLedTimer() void {
+    RGB_LED_TIMER_INSTANCE.ctlr1 = timer.TimerCtlr1{.apre = true};
 }
 
 pub fn ledToggle() void {
@@ -180,19 +234,19 @@ pub fn flashSectorErase(address: usize) flash.FlashError!void {
     try flash.pageErase(address);
 }
 
-pub fn reboot() void {
+pub inline fn reboot() void {
     pfic.systemReset();
 }
 
-pub fn wdtReset() void {
+pub inline fn wdtReset() void {
     iwdg.reload();
 }
 
-pub fn disableOutput() void {
+pub inline fn disableOutput() void {
     ENABLE_PORT.set(ENABLE_PIN_MASK);
 }
 
-pub fn enableOutput() void {
+pub inline fn enableOutput() void {
     ENABLE_PORT.clear(ENABLE_PIN_MASK);
 }
 
@@ -211,4 +265,22 @@ pub fn i2cScan(channel: usize, address: u10) [2]u8 {
         return [2]u8{e[0], e[1]};
     };
     return [2]u8{0,0};
+}
+
+pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
+    _ = channel;
+    return ws2812_instance.send(colors);
+}
+
+inline fn setRGBLedDoutLow() void {
+    RGB_LED_PORT.clear(RGB_LED_PIN_MASK);
+}
+
+fn ws2812DmaStart(data: []const u32) void {
+    RGB_LED_DMA_INSTANCE.channels[RGB_LED_DMA_CHANNEL].startTransferMemoryToPeripheral32(data);
+    startRGBLedTimer();
+}
+
+fn ws2812DmaBusy() bool {
+    return RGB_LED_DMA_INSTANCE.channels[RGB_LED_DMA_CHANNEL].isEnabled();
 }

@@ -40,6 +40,21 @@ pub const DmaChannel = extern struct {
         self.cntr = data.len;
         self.cfgr.en = true;
     }
+
+    pub fn initMemoryToPeripheral32(self: *volatile DmaChannel, peripheral_address: u32) void {
+        self.cfgr = DmaChannelCfgr{.dir_from_memory = true, .minc = true, .teie = true, .tcie = true, .msize = ._32, .psize = ._32};
+        self.paddr = peripheral_address;
+    }
+
+    pub fn startTransferMemoryToPeripheral32(self: *volatile DmaChannel, data: []const u32) void {
+        self.maddr = @intFromPtr(data.ptr);
+        self.cntr = data.len;
+        self.cfgr.en = true;
+    }
+
+    pub inline fn isEnabled(self: *volatile DmaChannel) bool {
+        return self.cfgr.en;
+    }
 };
 
 pub const DmaInterruptFlags = bitpack struct(u4) {
