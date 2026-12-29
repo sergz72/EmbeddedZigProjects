@@ -19,6 +19,14 @@ const lcd = @import("lcd");
 const ws2812 = @import("ws2812");
 const dma = @import("dma");
 
+pub const KeyboardStatus = enum(usize) {
+    none,
+    k1,
+    k2,
+    k3,
+    k4
+};
+
 const PERIODIC_TIMER_INSTANCE = timer.gptm4;
 
 const I2C_INSTANCE = i2c.i2c1;
@@ -30,7 +38,7 @@ const I2C_SCL_PIN_MASK = 1 << I2C_SCL_PIN;
 const I2C_SDA_PIN = 7;
 const I2C_SDA_PIN_MASK = 1 << I2C_SDA_PIN;
 //--------------------------
-const I2C_SPEED = 100000;
+const I2C_SPEED = 400000;
 const I2C_TIMEOUT = 10000;
 
 const ENABLE_PIN = 1;
@@ -77,6 +85,17 @@ const RGB_LED_DMA_CHANNEL = 3 - 1;
 const RGB_LED_DMA_INSTANCE = dma.dma1;
 //-----------------------------------------------
 const RGB_LED_TIMER_INSTANCE = timer.gptm3;
+//-----------------------------------------------
+const RGB_LED_MAX_BRIGHTNESS = 10;
+const RGB_GREEN_COLOR: [1]ws2812.Ws2812Rgb = .{
+    .{ .r = 0, .g = RGB_LED_MAX_BRIGHTNESS, .b = 0 }
+};
+const RGB_YELLOW_COLOR: [1]ws2812.Ws2812Rgb = .{
+    .{ .r = RGB_LED_MAX_BRIGHTNESS, .g = RGB_LED_MAX_BRIGHTNESS, .b = 0 }
+};
+const RGB_OFF: [1]ws2812.Ws2812Rgb = .{
+    .{ .r = 0, .g = 0, .b = 0 }
+};
 
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
@@ -270,6 +289,47 @@ pub fn i2cScan(channel: usize, address: u10) [2]u8 {
 pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
     _ = channel;
     return ws2812_instance.send(colors);
+}
+
+pub fn rgbLedOff() void {
+    _ = ws2812_instance.send(&RGB_OFF);
+}
+
+pub fn rgbLedSetGreen() void {
+    _ = ws2812_instance.send(&RGB_GREEN_COLOR);
+}
+
+pub fn rgbLedSetYellow() void {
+    _ = ws2812_instance.send(&RGB_YELLOW_COLOR);
+}
+
+pub fn getV() usize {
+    //todo
+    return 0;
+}
+
+pub fn getI() usize {
+    //todo
+    return 0;
+}
+
+pub fn setV(v: usize) void {
+    _ = v;
+    //todo
+}
+
+pub fn setI(i: usize) void {
+    _ = i;
+    //todo
+}
+
+pub fn getKeyboardStatus() KeyboardStatus {
+    const status = KEY_PORT.in();
+    if ((status & KEY1_PIN_MASK) == 0) return .k1;
+    if ((status & KEY2_PIN_MASK) == 0) return .k2;
+    if ((status & KEY3_PIN_MASK) == 0) return .k3;
+    if ((status & KEY4_PIN_MASK) == 0) return .k4;
+    return .none;
 }
 
 inline fn setRGBLedDoutLow() void {

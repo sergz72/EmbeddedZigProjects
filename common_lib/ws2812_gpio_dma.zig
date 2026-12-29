@@ -44,7 +44,7 @@ pub const Ws2812GpioDma = struct {
         }
     }
 
-    pub fn send(self: *Ws2812GpioDma, data: []Ws2812Rgb) bool {
+    pub fn send(self: *Ws2812GpioDma, data: []const Ws2812Rgb) bool {
         if (data.len != self.led_count) {
             return false;
         }

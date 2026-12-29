@@ -47,7 +47,7 @@ pub const Ws2812Spi = struct {
         self.buffer_idx += 1;
     }
 
-    pub fn send(self: *Ws2812Spi, data: []Ws2812Rgb) bool {
+    pub fn send(self: *Ws2812Spi, data: []const Ws2812Rgb) bool {
         if (data.len != self.led_count) {
             return false;
         }
