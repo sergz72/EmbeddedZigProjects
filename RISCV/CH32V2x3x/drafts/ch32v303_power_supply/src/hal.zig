@@ -134,7 +134,7 @@ fn initClock() void {
     rcc.setSystemClockTo48MHz();
     rcc.enableLsi();
     rcc.rcc.apb2pcenr.adc1en = true;
-    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim4en = true, .dacen = true, .i2c1en = true};
+    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim3en = true, .tim4en = true, .dacen = true, .i2c1en = true};
 }
 
 fn initI2c() void {
