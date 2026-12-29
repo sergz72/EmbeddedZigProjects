@@ -194,6 +194,39 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
+    const font = b.addModule("font", .{
+        .root_source_file = b.path("../../../common_lib/display/font.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const font12 = b.addModule("font12", .{
+        .root_source_file = b.path("../../../common_lib/display/fonts/font12.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "font", .module = font },
+        }
+    });
+
+    const lcd_bw = b.addModule("lcd_bw", .{
+        .root_source_file = b.path("../../../common_lib/display/lcd_bw.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "font", .module = font },
+        }
+    });
+
+    const lcd = b.addModule("lcd", .{
+        .root_source_file = b.path("../../../common_lib/display/lcd_ssd1315.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lcd_bw", .module = lcd_bw },
+        }
+    });
+
     const hal = b.addModule("hal", .{
         .root_source_file = b.path("src/hal.zig"),
         .target = target,
@@ -215,7 +248,27 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "dac", .module = dac },
             .{ .name = "opa", .module = opamp },
             .{ .name = "i2c", .module = i2c },
+            .{ .name = "lcd", .module = lcd },
         },
+    });
+
+    const display = b.addModule("display", .{
+        .root_source_file = b.path("../../../common_lib/display/display_bw.zig"),
+        .target = target,
+        .optimize = optimize
+    });
+
+    const ui = b.addModule("ui", .{
+        .root_source_file = b.path("src/ui.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lcd", .module = lcd },
+            .{ .name = "font12", .module = font12 },
+            .{ .name = "hal", .module = hal },
+            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "display", .module = display },
+        }
     });
 
     const system_commands = b.addModule("system_commands", .{
@@ -230,45 +283,29 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
-    const font = b.addModule("font", .{
-        .root_source_file = b.path("../../../common_lib/display/font.zig"),
+    const i2c_commands = b.addModule("i2c_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/i2c_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell }
+        }
+    });
+
+    const ws2812 = b.addModule("ws2812", .{
+        .root_source_file = b.path("../../../common_lib/ws2812_spi.zig"),
         .target = target,
         .optimize = optimize
     });
 
-    const font12 = b.addModule("font12", .{
-        .root_source_file = b.path("../../../common_lib/display/fonts/font12.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
-    const lcd_bw = b.addModule("lcd_bw", .{
-        .root_source_file = b.path("../../../common_lib/display/lcd_bw.zig"),
+    const ws2812_commands = b.addModule("ws2812_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/ws2812_commands.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "font", .module = font },
-        }
-    });
-
-    const lcd = b.addModule("lcd", .{
-        .root_source_file = b.path("../../../common_lib/display/lcd_ssd1315.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "lcd_bw", .module = lcd_bw },
-        }
-    });
-
-    const ui = b.addModule("ui", .{
-        .root_source_file = b.path("src/ui.zig"),
-        .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "lcd", .module = lcd },
-            .{ .name = "font12", .module = font12 },
-            .{ .name = "hal", .module = hal },
-            .{ .name = "system_timer", .module = system_timer },
+            .{ .name = "shell", .module = shell },
+            .{ .name = "ws2812", .module = ws2812 },
+            .{ .name = "hal", .module = hal }
         }
     });
 
@@ -288,6 +325,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "system_timer", .module = system_timer },
                 .{ .name = "lcd", .module = lcd },
                 .{ .name = "ui", .module = ui },
+                .{ .name = "i2c_commands", .module = i2c_commands },
+                .{ .name = "ws2812_commands", .module = ws2812_commands },
             },
         }),
     });

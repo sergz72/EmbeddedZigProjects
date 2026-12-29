@@ -231,13 +231,17 @@ pub const I2c = extern struct {
         }
     }
 
+    pub fn sendChar(self: *volatile I2c, c: u8, timeout: usize) I2cError!void {
+        if (!self.waitEventOrStop(checkTxe, timeout))
+            return I2cError.TimeoutWaitTxe;
+        self.datar = c;
+        if (!self.waitEventOrStop(checkMasterByteTransmitted, timeout))
+            return I2cError.TimeoutWaitMasterByteTransitted;
+    }
+
     pub fn sendData(self: *volatile I2c, data: []const u8, timeout: usize) I2cError!void {
         for (data) |d| {
-            if (!self.waitEventOrStop(checkTxe, timeout))
-                return I2cError.TimeoutWaitTxe;
-            self.datar = d;
-            if (!self.waitEventOrStop(checkMasterByteTransmitted, timeout))
-                return I2cError.TimeoutWaitMasterByteTransitted;
+            try self.sendChar(d, timeout);
         }
     }
 
@@ -259,6 +263,13 @@ pub const I2c = extern struct {
         try self.sendAddress(address, timeout, true, true);
         try self.sendData(data, timeout);
         if (stp) self.ctlr1.stop = true;
+    }
+
+    pub fn writeCommand(self: *volatile I2c, address: u10, command: u8, data: []const u8, timeout: usize) I2cError!void {
+        try self.sendAddress(address, timeout, true, true);
+        try self.sendChar(command, timeout);
+        try self.sendData(data, timeout);
+        self.ctlr1.stop = true;
     }
 
     pub fn transfer(self: *volatile I2c, address: u10, wdata: []const u8, rdata: []u8, timeout: usize) I2cError!void {

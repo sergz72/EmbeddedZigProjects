@@ -15,6 +15,7 @@ const adc = @import("adc");
 const dac = @import("dac");
 const opa = @import("opa");
 const i2c = @import("i2c");
+const lcd = @import("lcd");
 
 pub const panic = std.debug.no_panic;
 
@@ -32,19 +33,44 @@ const I2C_SDA_PIN_MASK = 1 << I2C_SDA_PIN;
 const I2C_SPEED = 100000;
 const I2C_TIMEOUT = 10000;
 
-const ENABLE_PIN = 9;
+const ENABLE_PIN = 1;
 const ENABLE_PIN_MASK = 1 << ENABLE_PIN;
-const ENABLE_PORT = gpio.gpiob;
-
+const ENABLE_PORT = gpio.gpioa;
+//-----------------------------------------------
 const KEY1_PIN = 15;
 const KEY1_PIN_MASK = 1 << KEY1_PIN;
 const KEY2_PIN = 10;
+//-----------------------------------------------
 const KEY2_PIN_MASK = 1 << KEY2_PIN;
 const KEY3_PIN = 9;
 const KEY3_PIN_MASK = 1 << KEY3_PIN;
 const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
 const KEY_PORT = gpio.gpioa;
+//-----------------------------------------------
+const RGB_LED_PIN = 9;
+const RGB_LED_PIN_MASK = 1 << RGB_LED_PIN;
+const RGB_LED_PORT = gpio.gpiob;
+//-----------------------------------------------
+const OPA1_CH1P_PIN = 0;
+const OPA1_CH1P_PIN_MASK = 1 << OPA1_CH1P_PIN;
+const OPA1_CH1P_PORT = gpio.gpiob;
+//-----------------------------------------------
+const OPA1_CH1N_PIN = 6;
+const OPA1_CH1N_PIN_MASK = 1 << OPA1_CH1N_PIN;
+const OPA1_CH1N_PORT = gpio.gpioa;
+//-----------------------------------------------
+const OPA2_CH1P_PIN = 7;
+const OPA2_CH1P_PIN_MASK = 1 << OPA2_CH1P_PIN;
+const OPA2_CH1P_PORT = gpio.gpioa;
+//-----------------------------------------------
+const OPA2_CH1N_PIN = 5;
+const OPA2_CH1N_PIN_MASK = 1 << OPA2_CH1N_PIN;
+const OPA2_CH1N_PORT = gpio.gpioa;
+//-----------------------------------------------
+const DAC1_OUT_PIN = 4;
+const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
+const DAC1_OUT_PORT = gpio.gpioa;
 
 pub var timer_interrupt: bool = undefined;
 pub var sh: *shell.Shell = undefined;
@@ -67,7 +93,7 @@ export fn TIM4_IRQHandler() callconv(.naked) void {
     );
 }
 
-inline fn initTimer() void {
+fn initTimer() void {
     TIMER_INSTANCE.psc = @truncate(cpu.cpu.current_frequency / 10000 - 1);
     TIMER_INSTANCE.atrlr.value16 = 1000 - 1; //0.1 second interval
     TIMER_INSTANCE.dmaintenr = timer.TimerDmaIntEnr{.uie = true};
@@ -75,22 +101,44 @@ inline fn initTimer() void {
     timer_interrupt = false;
 }
 
-inline fn initClock() void {
+fn initClock() void {
     rcc.setSystemClockTo48MHz();
     rcc.enableLsi();
+    rcc.rcc.apb2pcenr.adc1en = true;
+    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim4en = true, .dacen = true, .i2c1en = true};
 }
 
-pub fn initI2c() void {
-    rcc.rcc.apb1pcenr.i2c1en = true;
+fn initI2c() void {
     I2C_PORT.init(I2C_SCL_PIN_MASK|I2C_SDA_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfAlternateOpenDrain);
     I2C_INSTANCE.initMaster(I2C_SPEED);
 }
 
-inline fn initGpio() void {
+fn initGpio() void {
+    //keys
     KEY_PORT.set(KEY1_PIN_MASK|KEY2_PIN_MASK|KEY3_PIN_MASK|KEY4_PIN_MASK); // pullups
     KEY_PORT.init(KEY1_PIN_MASK|KEY2_PIN_MASK|KEY3_PIN_MASK|KEY4_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputPullupPulldown);
+    //output pins
     disableOutput();
     ENABLE_PORT.init(ENABLE_PIN_MASK, gpio.GpioModeOutputSlowSpeed | gpio.GpioCnfOutputOpenDrain);
+    RGB_LED_PORT.init(RGB_LED_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
+    // analog pins
+    DAC1_OUT_PORT.init(DAC1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA1_CH1P_PORT.init(OPA1_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA1_CH1N_PORT.init(OPA1_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA2_CH1P_PORT.init(OPA2_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA2_CH1N_PORT.init(OPA2_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+}
+
+fn initOpa1() void {
+    //todo
+}
+
+fn initOpa2() void {
+    //todo
+}
+
+fn initDac() void {
+    //todo
 }
 
 export fn SystemInit() callconv(.c) void {
@@ -98,10 +146,12 @@ export fn SystemInit() callconv(.c) void {
     initClock();
     board.init();
     system_timer.delayInit();
-    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim4en = true};
     initGpio();
     initTimer();
     initI2c();
+    initOpa1();
+    initOpa2();
+    initDac();
     if (!iwdg.init(10000)) {
         while (true) {}
     }
@@ -149,7 +199,18 @@ pub fn enableOutput() void {
 }
 
 pub fn lcdWrite(command: u8, data: []const u8) bool {
-    _ = command;
-    _ = data;
-    return false;
+    I2C_INSTANCE.writeCommand(lcd.SSD1315_I2C_ADDRESS, command, data, I2C_TIMEOUT) catch {
+        return false;
+    };
+    return true;
+}
+
+pub fn i2cScan(channel: usize, address: u10) [2]u8 {
+    if (channel != 0)
+        return [2]u8{'e', 'c'};
+    I2C_INSTANCE.scan(address, I2C_TIMEOUT) catch |err| {
+        const e: []const u8 = @errorName(err);
+        return [2]u8{e[0], e[1]};
+    };
+    return [2]u8{0,0};
 }

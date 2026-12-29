@@ -6,6 +6,8 @@ const system_commands = @import("system_commands");
 const usb_writer = @import("usb_writer");
 const system_timer = @import("system_timer");
 const ui = @import("ui");
+const i2c_commands = @import("i2c_commands");
+const ws2812_commands = @import("ws2812_commands");
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -28,11 +30,11 @@ fn timerHandler() void {
         return;
     hal.timer_interrupt = false;
     ui.processTimerEvent() catch {
-        hal.disableOutput();
-        while (true) {
-            system_timer.delayms(2000);
-            hal.ledToggle();
-        }
+       hal.disableOutput();
+       while (true) {
+           system_timer.delayms(2000);
+           hal.ledToggle();
+       }
     };
     if (led_counter == 9) {
         led_counter = 0;
@@ -70,10 +72,10 @@ export fn main() callconv(.c) noreturn {
     }
 
     ui.init(a) catch {
-        while (true) {
-            system_timer.delayms(500);
-            hal.ledToggle();
-        }
+       while (true) {
+           system_timer.delayms(500);
+           hal.ledToggle();
+       }
     };
 
     usb_writer.usb_writer.writeCharFunc = usb_cdc_impl.txChar;
@@ -81,6 +83,8 @@ export fn main() callconv(.c) noreturn {
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { @trap(); };
     system_commands.registerCommands(hal.sh, system_timer.delayms) catch { @trap(); };
+    i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
+    //ws2812_commands.registerCommands(hal.sh) catch { while (true){} };
 
     led_counter = 0;
     hal.startTimer();

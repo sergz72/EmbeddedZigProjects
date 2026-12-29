@@ -39,7 +39,7 @@ const SSD1315_LEFT_HORIZONTAL_SCROLL = 0x27;
 const SSD1315_VERTICAL_AND_RIGHT_HORIZONTAL_SCROLL = 0x29;
 const SSD1315_VERTICAL_AND_LEFT_HORIZONTAL_SCROLL = 0x2A;
 
-const SSD1315_I2C_ADDRESS = 0x78;
+pub const SSD1315_I2C_ADDRESS = 0x3C;
 
 const SSD1315_SWITCHCAPVCC = 0x02;
 
@@ -190,7 +190,7 @@ pub const LcdSSD1315 = struct {
     }
 
     pub fn update(self: *const LcdSSD1315) LcdError!void {
-        if (self.lcd_type != .SH1106) {
+        if (self.init_data.lcd_type != .SH1106) {
             try self.command(SSD1315_COLUMNADDR);
             try self.command(0);   // Column start address (0 = reset)
             try self.command(self.init_data.width - 1); // Column end address (127 = reset)
@@ -207,9 +207,9 @@ pub const LcdSSD1315 = struct {
         }
 
         var idx: usize = 0;
-        if (self.lcd_type == .SH1106) {
+        if (self.init_data.lcd_type == .SH1106) {
             for (0..self.init_data.height/8) |i| {
-                try self.command(0xB0 + i);
+                try self.command(0xB0 + @as(u8, @truncate(i)));
                 try self.command(2);
                 try self.command(0x10);
                 try self.writeRam(self.init_data.width, idx);
