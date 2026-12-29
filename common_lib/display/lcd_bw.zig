@@ -41,12 +41,13 @@ pub const LcdBw = struct {
                 } else {
                     self.writeColor(x_pos, y_pos, white_on_black, 1);
                 }
-                ch <<= 1;
-                cnt += 1;
-                if (cnt == 8) {
+                if (cnt == 7) {
                     cnt = 0;
                     ch = f.character_bitmaps[idx];
                     idx += 1;
+                } else {
+                    ch <<= 1;
+                    cnt += 1;
                 }
                 x_pos += 1;
             }
@@ -56,8 +57,10 @@ pub const LcdBw = struct {
     }
 
     pub fn writeColor(self: *const LcdBw, x: u16, y: u16, color: bool, count: usize) void {
+        if (y >= self.height) return;
         var x_pos = x;
         for (0..count) |_| {
+            if (x_pos >= self.width) return;
             const idx, const bit = self.getPixelIndexAndBit(self, x_pos, y);
             if (color) {
                 self.buffer[idx] |= (@as(u8, 1) << bit);

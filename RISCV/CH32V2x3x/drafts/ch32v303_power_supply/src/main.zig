@@ -1,3 +1,4 @@
+const std = @import("std");
 const hal = @import("hal");
 const shell = @import("shell");
 const allocator = @import("allocator");
@@ -8,6 +9,8 @@ const system_timer = @import("system_timer");
 const ui = @import("ui");
 const i2c_commands = @import("i2c_commands");
 const ws2812_commands = @import("ws2812_commands");
+
+pub const panic = std.debug.FullPanic(myPanic);
 
 const shell_init = shell.ShellInit{
     .max_commands = 50,
@@ -24,6 +27,16 @@ const shell_init = shell.ShellInit{
 };
 
 var led_counter: usize = undefined;
+
+fn myPanic(msg: []const u8, first_trace_addr: ?usize) noreturn {
+    _ = msg;
+    _ = first_trace_addr;
+    hal.disableOutput();
+    while (true){
+        system_timer.delayms(200);
+        hal.ledToggle();
+    }
+}
 
 fn timerHandler() void {
     if (!hal.timer_interrupt)

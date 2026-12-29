@@ -17,8 +17,6 @@ const opa = @import("opa");
 const i2c = @import("i2c");
 const lcd = @import("lcd");
 
-pub const panic = std.debug.no_panic;
-
 const TIMER_INSTANCE = timer.gptm4;
 
 const I2C_INSTANCE = i2c.i2c1;

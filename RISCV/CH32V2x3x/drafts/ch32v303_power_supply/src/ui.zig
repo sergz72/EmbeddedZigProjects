@@ -14,7 +14,7 @@ const lcd_init = lcd.LcdInit {
     .external_vcc = false,
     .init_off = false,
     .lcd_type = .SSD1315,
-    .orientation = .portrait,
+    .orientation = .landscape,
     .write = hal.lcdWrite,
     .comscan_command = lcd.SSD1315_COMSCANDEC,
     .segremap_command = lcd.SSD1315_SEGREMAPDEC
@@ -33,7 +33,7 @@ var disp = display.Display {
 var event_counter: usize = undefined;
 
 fn display_draw_char(x: u16, y: u16, c: u8, inverted: bool) void {
-    lcd_instance.canvas.drawChar(x, y, c, &main_font, !inverted);
+    lcd_instance.canvas.drawChar(x, y, c, &main_font, inverted);
 }
 
 fn display_rect_fill(x: u16, y: u16, width: u16, height: u16, color: bool) void {
@@ -49,16 +49,19 @@ pub fn init(allocator: std.mem.Allocator) lcd.LcdError!void {
     try lcd_instance.init(allocator);
     try disp.init(allocator, 4, 13, 16, 0);
     disp.setChar(0, 0, 'S', false);
-    disp.setChar(0, 1, 'E', false);
-    disp.setChar(0, 2, 'T', false);
-    disp.setChar(0, 6, 'F', false);
-    disp.setChar(0, 7, 'A', false);
-    disp.setChar(0, 8, 'C', false);
-    disp.setChar(0, 9, 'T', false);
+    disp.setChar(1, 0, 'E', false);
+    disp.setChar(2, 0, 'T', false);
+    disp.setChar(5, 0, 'F', false);
+    disp.setChar(6, 0, 'A', false);
+    disp.setChar(7, 0, 'C', false);
+    disp.setChar(8, 0, 'T', false);
     disp.setChar(1, 1, '.', false);
-    disp.setChar(1, 2, '.', false);
-    disp.setChar(7, 1, '.', false);
-    disp.setChar(7, 2, '.', false);
+    disp.setChar(4, 1, 'V', false);
+    disp.setChar(6, 1, '.', false);
+    disp.setChar(3, 2, 'm', false);
+    disp.setChar(4, 2, 'A', false);
+    disp.setChar(8, 2, '.', false);
+    disp.setChar(5, 3, 'O', false);
     event_counter = 0;
 }
 
