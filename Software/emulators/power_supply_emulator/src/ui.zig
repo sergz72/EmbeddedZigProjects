@@ -35,6 +35,8 @@ var disp = display.Display {
 
 var event_counter: usize = undefined;
 var output_enabled: bool = undefined;
+var overload: bool = undefined;
+var prev_overload: bool = undefined;
 var wait_key_release: bool = undefined;
 var prev_selected_digit: usize = undefined;
 var selected_digit: usize = undefined;
@@ -128,6 +130,8 @@ pub fn init(allocator: std.mem.Allocator) lcd.LcdError!void {
     prev_selected_digit = 1;
     selected_digit = 0;
     setup_timeout = 0;
+    overload = false;
+    prev_overload = false;
     showOnOff();
     showVSet();
     showISet();
@@ -146,6 +150,8 @@ fn switchOnOff() bool {
     } else {
         hal.disableOutput();
         hal.rgbLedOff(); // Turn off RGB LED when output is disabled
+        overload = false;
+        prev_overload = false;
     }
     showOnOff();
     return true;
@@ -239,7 +245,22 @@ fn checkTimeouts() bool {
     return false;
 }
 
+pub fn checkOverload() void {
+    if (output_enabled) {
+        overload = hal.getIOpaOutValue();
+        if (overload != prev_overload) {
+            prev_overload = overload;
+            if (overload) {
+                hal.rgbLedSetYellow();
+            } else {
+                hal.rgbLedSetGreen();
+            }
+        }
+    }
+}
+
 pub fn processTimerEvent() lcd.LcdError!void {
+    checkOverload();
     if (processKeyboardEvent() or checkTimeouts() or event_counter == 4) {
         event_counter = 0;
         update();

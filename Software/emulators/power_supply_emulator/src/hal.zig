@@ -87,3 +87,11 @@ pub fn getLcdBufferBit(x: usize, y: usize) bool {
   const bit: u3 = @truncate(y & 7);
   return (lcd_buffer[idx] & (@as(u8,1) << bit)) != 0;
 }
+
+pub fn getIOpaOutValue() bool {
+    return false;
+}
+
+pub fn getVOpaOutValue() bool {
+    return false;
+}

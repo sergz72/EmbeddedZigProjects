@@ -83,6 +83,11 @@ const OPA1_CH1N_PIN = 6;
 const OPA1_CH1N_PIN_MASK = 1 << OPA1_CH1N_PIN;
 const OPA1_CH1N_PORT = gpio.gpioa;
 //-----------------------------------------------
+//also ADC_IN3
+const OPA1_OUT_PIN = 6;
+const OPA1_OUT_PIN_MASK = 1 << OPA1_OUT_PIN;
+const OPA1_OUT_PORT = gpio.gpioa;
+//-----------------------------------------------
 //also ADC_IN7
 const OPA2_CH1P_PIN = 7;
 const OPA2_CH1P_PIN_MASK = 1 << OPA2_CH1P_PIN;
@@ -92,6 +97,11 @@ const OPA2_CH1P_PORT = gpio.gpioa;
 const OPA2_CH1N_PIN = 5;
 const OPA2_CH1N_PIN_MASK = 1 << OPA2_CH1N_PIN;
 const OPA2_CH1N_PORT = gpio.gpioa;
+//-----------------------------------------------
+//also ADC_IN2
+const OPA2_OUT_PIN = 2;
+const OPA2_OUT_PIN_MASK = 1 << OPA2_OUT_PIN;
+const OPA2_OUT_PORT = gpio.gpioa;
 //-----------------------------------------------
 //also ADC_IN4
 const DAC1_OUT_PIN = 4;
@@ -199,8 +209,10 @@ fn initGpio() void {
     DAC1_OUT_PORT.init(DAC1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
     OPA1_CH1P_PORT.init(OPA1_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
     OPA1_CH1N_PORT.init(OPA1_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA1_OUT_PORT.init(OPA1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputFloating);
     OPA2_CH1P_PORT.init(OPA2_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
     OPA2_CH1N_PORT.init(OPA2_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    OPA2_OUT_PORT.init(OPA2_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputFloating);
 }
 
 fn initAdc() void {
@@ -261,6 +273,14 @@ pub inline fn startRGBLedTimer() void {
 
 pub inline fn stopRGBLedTimer() void {
     RGB_LED_TIMER_INSTANCE.ctlr1 = timer.TimerCtlr1{.apre = true};
+}
+
+pub fn getIOpaOutValue() bool {
+    return OPA2_OUT_PORT.in() & OPA2_OUT_PIN_MASK != 0;
+}
+
+pub fn getVOpaOutValue() bool {
+    return OPA1_OUT_PORT.in() & OPA1_OUT_PIN_MASK != 0;
 }
 
 pub fn ledToggle() void {
