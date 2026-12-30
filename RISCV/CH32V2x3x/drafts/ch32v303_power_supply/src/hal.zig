@@ -19,6 +19,11 @@ const lcd = @import("lcd");
 const ws2812 = @import("ws2812");
 const dma = @import("dma");
 
+pub const Settings = extern struct {
+    vset: usize,
+    iset: usize
+};
+
 pub const KeyboardStatus = enum(usize) {
     none,
     k1,
@@ -107,6 +112,7 @@ pub var ws2812_instance = ws2812.Ws2812GpioDma{
     .led_count = 1,
     .dout_bit = RGB_LED_PIN
 };
+pub var settings: Settings = .{ .vset = 3300, .iset = 500 };
 
 fn TIM4IRQHandler() callconv(.c) void {
     if (PERIODIC_TIMER_INSTANCE.intfr.uif) {
@@ -305,21 +311,19 @@ pub fn rgbLedSetYellow() void {
 
 pub fn getV() usize {
     //todo
-    return 0;
+    return settings.vset;
 }
 
 pub fn getI() usize {
     //todo
-    return 0;
+    return settings.iset / 2;
 }
 
-pub fn setV(v: usize) void {
-    _ = v;
+pub fn setIV() void {
     //todo
 }
 
-pub fn setI(i: usize) void {
-    _ = i;
+pub fn saveSettings() void {
     //todo
 }
 

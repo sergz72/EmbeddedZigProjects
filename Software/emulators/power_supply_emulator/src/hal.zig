@@ -3,6 +3,11 @@ const std = @import("std");
 pub const LCD_WIDTH = 128;
 pub const LCD_HEIGHT = 64;
 
+pub const Settings = extern struct {
+    vset: usize,
+    iset: usize
+};
+
 pub const KeyboardStatus = enum(usize) {
     none,
     k1,
@@ -16,6 +21,7 @@ pub var led_g: f64 = 0;
 var lcd_buffer: [1024]u8 = undefined;
 var lcd_buffer_idx: usize = undefined;
 pub var keyboard_status: KeyboardStatus = .none;
+pub var settings: Settings = .{ .vset = 3300, .iset = 500 };
 
 pub inline fn disableOutput() void {
     std.debug.print("Output disabled\n", .{});
@@ -52,23 +58,19 @@ pub fn rgbLedSetYellow() void {
 }
 
 pub fn getV() usize {
-    //todo
-    return 3300;
+    return settings.vset;
 }
 
 pub fn getI() usize {
-    //todo
-    return 1000;
+    return settings.iset / 2;
 }
 
-pub fn setV(v: usize) void {
-    _ = v;
-    //todo
+pub fn setIV() void {
+    std.debug.print("Setting V: {}, I: {}\n", .{settings.vset, settings.iset});
 }
 
-pub fn setI(i: usize) void {
-    _ = i;
-    //todo
+pub fn saveSettings() void {
+    std.debug.print("Saving settings...\n", .{});
 }
 
 pub fn getKeyboardStatus() KeyboardStatus {
