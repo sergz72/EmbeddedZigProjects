@@ -7,8 +7,6 @@ const font12 = @import("font12");
 
 const MAX_SELECTED_DIGIT = 6;
 const SETUP_TIMEOUT = 30;
-const VMAX = 5000; // in mV
-const IMAX = 3300; // scale is 0.1 mA
 
 const main_font = font12.courierNew12ptFontInfo;
 
@@ -178,8 +176,8 @@ fn upEvent() bool {
         5 => hal.settings.iset += 100,
         else => hal.settings.iset += 1000,
     }
-    if (hal.settings.vset > VMAX) hal.settings.vset = VMAX;
-    if (hal.settings.iset > IMAX) hal.settings.iset = IMAX;
+    if (hal.settings.vset > hal.VMAX) hal.settings.vset = hal.VMAX;
+    if (hal.settings.iset > hal.IMAX) hal.settings.iset = hal.IMAX;
     showISet();
     showVSet();
     hal.setIV();

@@ -15,4 +15,8 @@ pub const OpaCr = bitpack struct(u32) {
     reserved0: u16 = 0,
 };
 
-pub const opa: *volatile OpaCr = @ptrFromInt(OPA_BASE);
+pub const Opa = extern struct {
+    cr: OpaCr,
+};
+
+pub const opa: *volatile Opa = @ptrFromInt(OPA_BASE);

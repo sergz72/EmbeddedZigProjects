@@ -9,6 +9,7 @@ const ERASE_TIMEOUT = 0x40000000; // internal flash erase operation timeout
 const PROGRAMMING_TIMEOUT = 0x00100000; // internal flash program operation timeout
 const OPERATION_TIMEOUT = 0x10000000; // flash common operation timeout
 
+pub const START_ADDRESS = 0;
 pub const PAGE_SIZE = 4096;
 
 pub const FlashStat = bitpack struct(u32) {

@@ -19,6 +19,11 @@ const lcd = @import("lcd");
 const ws2812 = @import("ws2812");
 const dma = @import("dma");
 
+const FLASH_PAGE_ADDRESS = flash.START_ADDRESS + 128 * 1024 - flash.PAGE_SIZE;
+
+pub const VMAX = 5000; // in mV
+pub const IMAX = 3300; // scale is 0.1 mA
+
 pub const AdcError = error{
     InvalidAdcNumber,
     InvalidAdcChannel
@@ -26,7 +31,9 @@ pub const AdcError = error{
 
 pub const Settings = extern struct {
     vset: usize,
-    iset: usize
+    iset: usize,
+    vdiv_multipler: usize,
+    vdiv_divider: usize
 };
 
 pub const KeyboardStatus = enum(usize) {
@@ -90,6 +97,9 @@ const OPA2_CH1N_PORT = gpio.gpioa;
 const DAC1_OUT_PIN = 4;
 const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
 const DAC1_OUT_PORT = gpio.gpioa;
+//-----------------------------------------------
+const VDIV_CHANNEL = 8;
+const I_CHANNEL = 7;
 
 //-----------------------------------------------
 const RGB_LED_PIN = 9;
@@ -122,7 +132,7 @@ pub var ws2812_instance = ws2812.Ws2812GpioDma{
     .led_count = 1,
     .dout_bit = RGB_LED_PIN
 };
-pub var settings: Settings = .{ .vset = 3300, .iset = 500 };
+pub var settings = Settings{ .vset = 3300, .iset = 500, .vdiv_multipler = 51, .vdiv_divider = 33 };
 
 fn TIM4IRQHandler() callconv(.c) void {
     if (PERIODIC_TIMER_INSTANCE.intfr.uif) {
@@ -198,12 +208,11 @@ fn initAdc() void {
     adc.adc1.enable();
 }
 
-fn initOpa1() void {
-    //todo
-}
-
-fn initOpa2() void {
-    //todo
+inline fn initOpa() void {
+    opa.opa.cr = opa.OpaCr{
+        .ch1 = opa.OpaChannel{.en = true, .psel = true, .nsel = true},
+        .ch2 = opa.OpaChannel{.en = true, .psel = true, .nsel = true}
+    };
 }
 
 inline fn initDac() void {
@@ -232,11 +241,11 @@ export fn SystemInit() callconv(.c) void {
     initPeriodicTimer();
     initI2c();
     initAdc();
-    initOpa1();
-    initOpa2();
+    initOpa();
     initDac();
     initDma();
     initDmaTimer();
+    readSettings();
     if (!iwdg.init(10000)) {
         while (true) {}
     }
@@ -326,22 +335,35 @@ pub fn rgbLedSetYellow() void {
 }
 
 pub fn getV() usize {
-    //todo
-    return settings.vset;
+    return adc.adc1.getValueMv(VDIV_CHANNEL, .x1) * settings.vdiv_multipler / settings.vdiv_divider;
 }
 
 pub fn getI() usize {
-    //todo
-    return settings.iset / 2;
+    return adc.adc1.getValueMv(I_CHANNEL, .x1);
 }
 
 pub fn setIV() void {
-    //todo
+    dac.dac.ch1.setValueMv(@truncate(settings.vset * settings.vdiv_divider / settings.vdiv_multipler));
+    dac.dac.ch2.setValueMv(@truncate(settings.iset));
 }
 
 pub fn saveSettings() void {
-    //todo
+    flashSectorErase(FLASH_PAGE_ADDRESS) catch {return;};
+    const data = std.mem.asBytes(&settings);
+    flashWrite(FLASH_PAGE_ADDRESS, data) catch {};
 }
+
+fn readSettings() void {
+    const dst = std.mem.asBytes(&settings);
+    const ptr: [*]u8 = @ptrFromInt(FLASH_PAGE_ADDRESS);
+    const src: []u8 = ptr[0..dst.len];
+    @memcpy(dst, src);
+    if (settings.vset > VMAX or settings.iset > IMAX or settings.vdiv_divider == 0 or
+        settings.vdiv_multipler == settings.vdiv_divider or settings.vdiv_multipler / settings.vdiv_divider != 1) {
+        settings = Settings{ .vset = 3300, .iset = 500, .vdiv_multipler = 51, .vdiv_divider = 33 };
+    }
+}
+
 
 pub fn getAdcValueMv(adc_no: usize, channel: usize) AdcError!usize {
     if (adc_no != 1) return AdcError.InvalidAdcNumber;

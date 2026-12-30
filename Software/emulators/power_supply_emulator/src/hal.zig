@@ -3,6 +3,9 @@ const std = @import("std");
 pub const LCD_WIDTH = 128;
 pub const LCD_HEIGHT = 64;
 
+pub const VMAX = 5000; // in mV
+pub const IMAX = 3300; // scale is 0.1 mA
+
 pub const Settings = extern struct {
     vset: usize,
     iset: usize
