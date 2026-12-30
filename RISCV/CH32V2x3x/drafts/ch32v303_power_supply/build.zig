@@ -317,6 +317,26 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
+    const adc_commands = b.addModule("adc_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/adc_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "hal", .module = hal }
+        }
+    });
+
+    const dac_commands = b.addModule("dac_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/dac_commands.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "shell", .module = shell },
+            .{ .name = "hal", .module = hal }
+        }
+    });
+
     const riscv_exe = b.addExecutable(.{
         .name = "ch32v303_power_supply.elf",
         .root_module = b.createModule(.{
@@ -335,6 +355,8 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "ui", .module = ui },
                 .{ .name = "i2c_commands", .module = i2c_commands },
                 .{ .name = "ws2812_commands", .module = ws2812_commands },
+                .{ .name = "adc_commands", .module = adc_commands },
+                .{ .name = "dac_commands", .module = dac_commands },
             },
         }),
     });

@@ -19,6 +19,11 @@ const lcd = @import("lcd");
 const ws2812 = @import("ws2812");
 const dma = @import("dma");
 
+pub const AdcError = error{
+    InvalidAdcNumber,
+    InvalidAdcChannel
+};
+
 pub const Settings = extern struct {
     vset: usize,
     iset: usize
@@ -325,6 +330,20 @@ pub fn setIV() void {
 
 pub fn saveSettings() void {
     //todo
+}
+
+pub fn getAdcValueMv(adc_no: usize, channel: usize) AdcError!usize {
+    _ = adc_no;
+    _ = channel;
+    //todo
+    return AdcError.InvalidAdcNumber;
+}
+
+pub fn setDacValueMv(channel: usize, value: u16) bool {
+    _ = channel;
+    _ = value;
+    //todo
+    return false;
 }
 
 pub fn getKeyboardStatus() KeyboardStatus {

@@ -9,6 +9,8 @@ const system_timer = @import("system_timer");
 const ui = @import("ui");
 const i2c_commands = @import("i2c_commands");
 const ws2812_commands = @import("ws2812_commands");
+const adc_commands = @import("adc_commands");
+const dac_commands = @import("dac_commands");
 
 pub const panic = std.debug.FullPanic(myPanic);
 
@@ -103,8 +105,10 @@ export fn main() callconv(.c) noreturn {
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { @trap(); };
     system_commands.registerCommands(hal.sh, system_timer.delayms) catch { @trap(); };
-    i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { while (true){} };
-    ws2812_commands.registerCommands(hal.sh) catch { while (true){} };
+    i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { @trap(); };
+    ws2812_commands.registerCommands(hal.sh) catch { @trap(); };
+    adc_commands.registerCommands(hal.sh) catch { @trap(); };
+    dac_commands.registerCommands(hal.sh) catch { @trap(); };
 
     led_counter = 0;
     hal.startTimer();
