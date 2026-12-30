@@ -1,6 +1,12 @@
 const ADC1_BASE = 0x40012400;
 const ADC2_BASE = 0x40012800;
 
+pub const MAX_CHANNEL = 17;
+pub const VREF = 3300;
+pub const VREFINT = 1200;
+pub const TEMPERATURE_CHANNEL = 16;
+pub const VREFINT_CHANNEL = 17;
+
 pub const AdcStatr = bitpack struct(u32) {
     awd: bool = false,
     eoc: bool = false,
@@ -94,7 +100,7 @@ pub const AdcCtlr2 = bitpack struct(u32) {
     reserved3: u8 = 0,
 };
 
-pub const AdcSampt = enum(u3) {
+pub const AdcSampt = enum(u32) {
     cycles1_5 = 0,
     cycles7_5 = 1,
     cycles13_5 = 2,
@@ -159,6 +165,65 @@ pub const Adc = extern struct {
     rdatar: u32,
     reserved: u32,
     aux: u32,
+
+    pub fn enable(self: *volatile Adc) void {
+        self.ctlr2 = AdcCtlr2{ .adon = true };
+        for (0..100) |_| { // startup delay
+            asm volatile ("nop");
+        }
+        self.ctlr2 = AdcCtlr2{.adon = true, .rstcal = true};
+        while (self.ctlr2.rstcal) {
+            asm volatile ("nop");
+        }
+        self.ctlr2 = AdcCtlr2{.adon = true, .cal = true};
+        while (self.ctlr2.cal) {
+            asm volatile ("nop");
+        }
+        self.ctlr2 = AdcCtlr2{ .adon = true, .tsvrefe = true, .extsel = .swstart, .exttrig = true };
+    }
+
+    pub fn getValueMv(self: *volatile Adc, channel: usize, pga: AdcPga) usize {
+        if (channel > MAX_CHANNEL) return 0;
+        self.ctlr1 = AdcCtlr1{ .pga = .x1 };
+        self.rsqr3 = AdcRsqr3{ .sq1 = VREFINT_CHANNEL };
+        self.rsqr1 = AdcRsqr1{ .l = 1 };
+        self.ctlr2.swstart = true;
+        while (!self.statr.eoc) {
+            asm volatile ("nop");
+        }
+        const vrefint = self.rdatar;
+        if (vrefint == 0) return 0;
+        self.ctlr1 = AdcCtlr1{ .pga = pga };
+        self.rsqr3 = AdcRsqr3{ .sq1 = @truncate(channel) };
+        self.rsqr1 = AdcRsqr1{ .l = 1 };
+        self.ctlr2.swstart = true;
+        while (!self.statr.eoc) {
+            asm volatile ("nop");
+        }
+        const adc_value = self.rdatar;
+        const multiplier: u32 = switch (pga) {
+            .x1 => 1,
+            .x4 => 4,
+            .x16 => 16,
+            .x64 => 64,
+        };
+        return adc_value * VREFINT * multiplier / vrefint;
+    }
+
+    pub fn channelSetup(self: *volatile Adc, channel: usize, sampt: AdcSampt) void {
+        if (channel > MAX_CHANNEL) return;
+        if (channel < 10) {
+            const shift: u5 = @truncate(channel * 3);
+            const mask = @as(u32, 0b111) << shift;
+            const value = @backingInt(sampt) << shift;
+            self.samptr[1] = (self.samptr[1] & ~mask) | value;
+        } else {
+            const shift: u5 = @truncate((channel - 10) * 3);
+            const mask = @as(u32, 0b111) << shift;
+            const value = @backingInt(sampt) << shift;
+            self.samptr[0] = (self.samptr[0] & ~mask) | value;
+        }
+    }
 };
 
 pub const adc1: *volatile Adc = @ptrFromInt(ADC1_BASE);

@@ -66,22 +66,27 @@ const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
 const KEY_PORT = gpio.gpioa;
 //-----------------------------------------------
+//also ADC_IN8
 const OPA1_CH1P_PIN = 0;
 const OPA1_CH1P_PIN_MASK = 1 << OPA1_CH1P_PIN;
 const OPA1_CH1P_PORT = gpio.gpiob;
 //-----------------------------------------------
+//also ADC_IN6
 const OPA1_CH1N_PIN = 6;
 const OPA1_CH1N_PIN_MASK = 1 << OPA1_CH1N_PIN;
 const OPA1_CH1N_PORT = gpio.gpioa;
 //-----------------------------------------------
+//also ADC_IN7
 const OPA2_CH1P_PIN = 7;
 const OPA2_CH1P_PIN_MASK = 1 << OPA2_CH1P_PIN;
 const OPA2_CH1P_PORT = gpio.gpioa;
 //-----------------------------------------------
+//also DAC2_OUT, ADC_IN5
 const OPA2_CH1N_PIN = 5;
 const OPA2_CH1N_PIN_MASK = 1 << OPA2_CH1N_PIN;
 const OPA2_CH1N_PORT = gpio.gpioa;
 //-----------------------------------------------
+//also ADC_IN4
 const DAC1_OUT_PIN = 4;
 const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
 const DAC1_OUT_PORT = gpio.gpioa;
@@ -188,6 +193,11 @@ fn initGpio() void {
     OPA2_CH1N_PORT.init(OPA2_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
 }
 
+fn initAdc() void {
+    rcc.rcc.cfgr0.adcpre = .div8; // 6 MHz ADC clock
+    adc.adc1.enable();
+}
+
 fn initOpa1() void {
     //todo
 }
@@ -196,8 +206,8 @@ fn initOpa2() void {
     //todo
 }
 
-fn initDac() void {
-    //todo
+inline fn initDac() void {
+    dac.enable(true, true);
 }
 
 pub fn initDma() void {
@@ -215,12 +225,13 @@ fn initDmaTimer() void {
 
 export fn SystemInit() callconv(.c) void {
     led_status = false;
-    initClock();
     board.init();
+    initClock();
     system_timer.delayInit();
     initGpio();
     initPeriodicTimer();
     initI2c();
+    initAdc();
     initOpa1();
     initOpa2();
     initDac();
@@ -333,17 +344,21 @@ pub fn saveSettings() void {
 }
 
 pub fn getAdcValueMv(adc_no: usize, channel: usize) AdcError!usize {
-    _ = adc_no;
-    _ = channel;
-    //todo
-    return AdcError.InvalidAdcNumber;
+    if (adc_no != 1) return AdcError.InvalidAdcNumber;
+    if (channel > adc.MAX_CHANNEL) return AdcError.InvalidAdcChannel;
+    return adc.adc1.getValueMv(channel, .x1);
 }
 
 pub fn setDacValueMv(channel: usize, value: u16) bool {
-    _ = channel;
-    _ = value;
-    //todo
-    return false;
+    if (value > dac.VREF or channel > 1) {
+        return false;
+    }
+    if (channel == 0) {
+        dac.dac.ch1.setValueMv(value);
+    } else {
+        dac.dac.ch2.setValueMv(value);
+    }
+    return true;
 }
 
 pub fn getKeyboardStatus() KeyboardStatus {
