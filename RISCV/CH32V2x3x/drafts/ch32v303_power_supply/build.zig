@@ -109,13 +109,10 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const i2c = b.addModule("i2c", .{
-        .root_source_file = b.path("../lib/i2c.zig"),
+    const spi = b.addModule("spi", .{
+        .root_source_file = b.path("../lib/spi.zig"),
         .target = target,
-        .optimize = optimize,
-        .imports = &.{
-            .{ .name = "cpu", .module = cpu }
-        } 
+        .optimize = optimize
     });
 
     const dma = b.addModule("dma", .{
@@ -206,8 +203,8 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const font12 = b.addModule("font12", .{
-        .root_source_file = b.path("../../../common_lib/display/fonts/font12.zig"),
+    const font20 = b.addModule("font20", .{
+        .root_source_file = b.path("../../../common_lib/display/fonts/jbMonoBold20.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -215,8 +212,8 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
-    const lcd_bw = b.addModule("lcd_bw", .{
-        .root_source_file = b.path("../../../common_lib/display/lcd_bw.zig"),
+    const spi_lcd = b.addModule("spi_lcd", .{
+        .root_source_file = b.path("../../../common_lib/display/spi_lcd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -225,11 +222,12 @@ pub fn build(b: *std.Build) !void {
     });
 
     const lcd = b.addModule("lcd", .{
-        .root_source_file = b.path("../../../common_lib/display/lcd_ssd1315.zig"),
+        .root_source_file = b.path("../../../common_lib/display/lcd_st7789.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "lcd_bw", .module = lcd_bw },
+            .{ .name = "spi_lcd", .module = spi_lcd },
+            .{ .name = "system_timer", .module = system_timer },
         }
     });
 
@@ -259,15 +257,14 @@ pub fn build(b: *std.Build) !void {
             .{ .name = "adc", .module = adc },
             .{ .name = "dac", .module = dac },
             .{ .name = "opa", .module = opamp },
-            .{ .name = "i2c", .module = i2c },
-            .{ .name = "lcd", .module = lcd },
+            .{ .name = "spi", .module = spi },
             .{ .name = "dma", .module = dma },
             .{ .name = "ws2812", .module = ws2812 },
         },
     });
 
     const display = b.addModule("display", .{
-        .root_source_file = b.path("../../../common_lib/display/display_bw.zig"),
+        .root_source_file = b.path("../../../common_lib/display/display.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -278,11 +275,18 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "lcd", .module = lcd },
-            .{ .name = "font12", .module = font12 },
+            .{ .name = "font20", .module = font20 },
             .{ .name = "hal", .module = hal },
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "display", .module = display },
+            .{ .name = "spi_lcd", .module = spi_lcd },
         }
+    });
+
+    const utils = b.addModule("utils", .{
+        .root_source_file = b.path("../../../common_lib/utils.zig"),
+        .target = target,
+        .optimize = optimize
     });
 
     const system_commands = b.addModule("system_commands", .{
@@ -297,12 +301,13 @@ pub fn build(b: *std.Build) !void {
         }
     });
 
-    const i2c_commands = b.addModule("i2c_commands", .{
-        .root_source_file = b.path("../../../common_lib/shell_commands/i2c_commands.zig"),
+    const spi_commands = b.addModule("spi_commands", .{
+        .root_source_file = b.path("../../../common_lib/shell_commands/spi_commands.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "shell", .module = shell }
+            .{ .name = "shell", .module = shell },
+            .{ .name = "utils", .module = utils },
         }
     });
 
@@ -353,7 +358,7 @@ pub fn build(b: *std.Build) !void {
                 .{ .name = "system_timer", .module = system_timer },
                 .{ .name = "lcd", .module = lcd },
                 .{ .name = "ui", .module = ui },
-                .{ .name = "i2c_commands", .module = i2c_commands },
+                .{ .name = "spi_commands", .module = spi_commands },
                 .{ .name = "ws2812_commands", .module = ws2812_commands },
                 .{ .name = "adc_commands", .module = adc_commands },
                 .{ .name = "dac_commands", .module = dac_commands },

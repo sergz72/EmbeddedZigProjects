@@ -46,7 +46,7 @@ pub const Display = struct {
         }
     }
 
-    pub fn init_rectangle(self: *Display, idx: usize, x: u16, y: u16, width: u16, height: u16) void {
+    pub fn initRectangle(self: *Display, idx: usize, x: u16, y: u16, width: u16, height: u16) void {
         var r = &self.rectangles[idx];
         r.x = x;
         r.y = y;
@@ -54,7 +54,7 @@ pub const Display = struct {
         r.height = height;
     }
 
-    pub fn set_rectangle_color(self: *Display, idx: usize, color: u16) void {
+    pub fn setRectangleColor(self: *Display, idx: usize, color: u16) void {
         var r = &self.rectangles[idx];
         if (r.color == color)
             return;
@@ -62,17 +62,36 @@ pub const Display = struct {
         self.rect_fill(r.x, r.y, r.width, r.height, color);
     }
 
-    pub fn init_char(self: *Display, column: usize, row: usize, text_color: u16, bk_color: u16) void {
+    pub fn initChar(self: *Display, column: usize, row: usize, text_color: u16, bk_color: u16) void {
         var ch = &self.characters[self.width * row + column];
         ch.text_color = text_color;
         ch.bk_color = bk_color;
     }
 
-    pub fn set_char(self: *Display, column: usize, row: usize, c: u8) void {
+    pub fn setChar(self: *Display, column: usize, row: usize, c: u8) void {
         var ch = &self.characters[self.width * row + column];
         if (ch.c == c)
             return;
         ch.c = c;
         self.draw_char(ch.x, ch.y, c, ch.text_color, ch.bk_color);
+    }
+
+    pub fn setCharWithColors(self: *Display, column: usize, row: usize, c: u8, text_color: u16, bk_color: u16) void {
+        var ch = &self.characters[self.width * row + column];
+        if (ch.c == c and ch.text_color == text_color and ch.bk_color == bk_color)
+            return;
+        ch.c = c;
+        ch.text_color = text_color;
+        ch.bk_color = bk_color;
+        self.draw_char(ch.x, ch.y, c, text_color, bk_color);
+    }
+
+    pub fn setCharWithColor(self: *Display, column: usize, row: usize, c: u8, text_color: u16) void {
+        var ch = &self.characters[self.width * row + column];
+        if (ch.c == c and ch.text_color == text_color)
+            return;
+        ch.c = c;
+        ch.text_color = text_color;
+        self.draw_char(ch.x, ch.y, c, text_color, ch.bk_color);
     }
 };

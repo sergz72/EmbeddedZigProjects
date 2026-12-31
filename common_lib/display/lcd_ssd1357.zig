@@ -2,16 +2,6 @@ const std = @import("std");
 const system_timer = @import("system_timer");
 const spi_lcd = @import("spi_lcd");
 
-pub const BLACK_COLOR   : u16 = 0;
-pub const BLUE_COLOR    : u16 = 0x1F00;
-pub const RED_COLOR     : u16 = 0x00F8;
-pub const GREEN_COLOR   : u16 = 0xE007;
-pub const CYAN_COLOR    : u16 = 0xFF7F;
-pub const MAGENTA_COLOR : u16 = 0x1FF8;
-pub const YELLOW_COLOR  : u16 = 0xE0FF;
-pub const WHITE_COLOR   : u16 = 0xFFFF;
-pub const GRAY_COLOR    : u16 = 0x3084;
-
 pub const SSD1357_MADCTL_XY_SWAP:  u8 = 1;
 pub const SSD1357_MADCTL_X_MIRROR: u8 = 2;
 pub const SSD1357_MADCTL_Y_MIRROR: u8 = 0x10;
@@ -48,7 +38,7 @@ pub const LcdSSD1357 = struct {
     reset_set: *const fn (bool) void,
     delayms: *const fn (usize) void,
 
-    pub fn reset(self: *LcdSSD1357) void {
+    pub fn reset(self: *const LcdSSD1357) void {
         self.reset_set(true);
         system_timer.delayus(5);
         self.reset_set(false);
@@ -57,7 +47,7 @@ pub const LcdSSD1357 = struct {
         self.delayms(300);
     }
 
-    pub fn init(self: *LcdSSD1357, madctl: u8) void {
+    pub fn init(self: *const LcdSSD1357, madctl: u8) void {
         self.reset();
         self.spi_lcd.interface.cs_set(false);
         self.spi_lcd.send_command(SSD1357_CMD_SETMULTIPLEX);
@@ -72,23 +62,23 @@ pub const LcdSSD1357 = struct {
         data[1] = 0;
         self.spi_lcd.send_data(&data);
         self.spi_lcd.send_command(SSD1357_CMD_DISPLAYON);
-        self.spi_lcd.screen_fill(BLACK_COLOR);
+        self.spi_lcd.screen_fill(spi_lcd.BLACK_COLOR);
     }
 
-    pub fn set_window(ctx: *anyopaque, x1: u8, y1: u8, x2: u8, y2: u8) void {
+    pub fn set_window(ctx: *anyopaque, x1: u16, y1: u16, x2: u16, y2: u16) void {
         const self: *LcdSSD1357 = @ptrCast(@alignCast(ctx));
 
         self.spi_lcd.interface.cs_set(false);
 
         var data: [2]u8 = undefined;
 
-        data[0] = x1 + 0x20;
-        data[1] = x2 + 0x20;
+        data[0] = @truncate(x1) + 0x20;
+        data[1] = @truncate(x2) + 0x20;
         self.spi_lcd.send_command(SSD1357_CMD_SETCOLUMN);
         self.spi_lcd.send_data(&data);
 
-        data[0] = y1;
-        data[1] = y2;
+        data[0] = @truncate(y1);
+        data[1] = @truncate(y2);
 
         self.spi_lcd.send_command(SSD1357_CMD_SETROW);
         self.spi_lcd.send_data(&data);

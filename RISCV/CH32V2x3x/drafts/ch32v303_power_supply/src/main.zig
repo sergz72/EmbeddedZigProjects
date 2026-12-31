@@ -7,7 +7,7 @@ const system_commands = @import("system_commands");
 const usb_writer = @import("usb_writer");
 const system_timer = @import("system_timer");
 const ui = @import("ui");
-const i2c_commands = @import("i2c_commands");
+const spi_commands = @import("spi_commands");
 const ws2812_commands = @import("ws2812_commands");
 const adc_commands = @import("adc_commands");
 const dac_commands = @import("dac_commands");
@@ -44,13 +44,7 @@ fn timerHandler() void {
     if (!hal.timer_interrupt)
         return;
     hal.timer_interrupt = false;
-    ui.processTimerEvent() catch {
-       hal.disableOutput();
-       while (true) {
-           system_timer.delayms(2000);
-           hal.ledToggle();
-       }
-    };
+    ui.processTimerEvent();
     if (led_counter == 9) {
         led_counter = 0;
         hal.ledToggle();
@@ -105,7 +99,7 @@ export fn main() callconv(.c) noreturn {
 
     hal.sh = shell.Shell.init(&shell_init, a) catch { @trap(); };
     system_commands.registerCommands(hal.sh, system_timer.delayms) catch { @trap(); };
-    i2c_commands.registerCommands(hal.sh, hal.i2cScan) catch { @trap(); };
+    spi_commands.registerCommands(hal.sh, hal.spiSendReceive) catch { @trap(); };
     ws2812_commands.registerCommands(hal.sh) catch { @trap(); };
     adc_commands.registerCommands(hal.sh) catch { @trap(); };
     dac_commands.registerCommands(hal.sh) catch { @trap(); };

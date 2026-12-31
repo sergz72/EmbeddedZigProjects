@@ -14,8 +14,7 @@ const board = @import("board");
 const adc = @import("adc");
 const dac = @import("dac");
 const opa = @import("opa");
-const i2c = @import("i2c");
-const lcd = @import("lcd");
+const spi = @import("spi");
 const ws2812 = @import("ws2812");
 const dma = @import("dma");
 
@@ -46,32 +45,40 @@ pub const KeyboardStatus = enum(usize) {
 
 const PERIODIC_TIMER_INSTANCE = timer.gptm4;
 
-const I2C_INSTANCE = i2c.i2c1;
-const I2C_PORT = gpio.gpiob;
-//--------------------------
-const I2C_SCL_PIN = 6;
-const I2C_SCL_PIN_MASK = 1 << I2C_SCL_PIN;
-//--------------------------
-const I2C_SDA_PIN = 7;
-const I2C_SDA_PIN_MASK = 1 << I2C_SDA_PIN;
-//--------------------------
-const I2C_SPEED = 400000;
-const I2C_TIMEOUT = 10000;
+const SPI_INSTANCE = spi.spi2;
+const SPI_PORT = gpio.gpiob;
+//-----------------------------------------------
+const SPI_TX_PIN = 15;
+const SPI_TX_PIN_MASK: u16 = 1 << SPI_TX_PIN;
+//-----------------------------------------------
+const SPI_CLK_PIN = 13;
+const SPI_CLK_PIN_MASK: u16 = 1 << SPI_CLK_PIN;
+//-----------------------------------------------
+const LCD_RESET_PIN = 8;
+const LCD_RESET_PIN_MASK: u16 = 1 << LCD_RESET_PIN;
+const LCD_RESET_PORT = gpio.gpioa;
+//-----------------------------------------------
+const LCD_DC_PIN = 9;
+const LCD_DC_PIN_MASK: u16 = 1 << LCD_DC_PIN;
+const LCD_DC_PORT = gpio.gpioa;
+//-----------------------------------------------
+const LCD_CS_PIN = 10;
+const LCD_CS_PIN_MASK: u16 = 1 << LCD_CS_PIN;
+const LCD_CS_PORT = gpio.gpioa;
 
-const ENABLE_PIN = 1;
+const ENABLE_PIN = 10;
 const ENABLE_PIN_MASK = 1 << ENABLE_PIN;
-const ENABLE_PORT = gpio.gpioa;
+const ENABLE_PORT = gpio.gpiob;
 //-----------------------------------------------
-const KEY1_PIN = 15;
+const KEY1_PIN = 5;
 const KEY1_PIN_MASK = 1 << KEY1_PIN;
-const KEY2_PIN = 10;
-//-----------------------------------------------
+const KEY2_PIN = 6;
 const KEY2_PIN_MASK = 1 << KEY2_PIN;
-const KEY3_PIN = 9;
+const KEY3_PIN = 7;
 const KEY3_PIN_MASK = 1 << KEY3_PIN;
 const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
-const KEY_PORT = gpio.gpioa;
+const KEY_PORT = gpio.gpiob;
 //-----------------------------------------------
 //also ADC_IN8
 const OPA1_CH1P_PIN = 0;
@@ -189,12 +196,12 @@ fn initClock() void {
     rcc.setSystemClockTo48MHz();
     rcc.enableLsi();
     rcc.rcc.apb2pcenr.adc1en = true;
-    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim3en = true, .tim4en = true, .dacen = true, .i2c1en = true};
+    rcc.rcc.apb1pcenr = rcc.RccCfgrApb1pcEnr{.tim3en = true, .tim4en = true, .dacen = true, .spi2en = true};
 }
 
-fn initI2c() void {
-    I2C_PORT.init(I2C_SCL_PIN_MASK|I2C_SDA_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfAlternateOpenDrain);
-    I2C_INSTANCE.initMaster(I2C_SPEED);
+inline fn initSpi() void {
+    SPI_PORT.init(SPI_TX_PIN_MASK|SPI_CLK_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfAlternatePushPull);
+    SPI_INSTANCE.ctlr1 = spi.SpiCtlr1{.mstr = true, .spe = true, .br = .div8, .ssi = true, .ssm = true};
 }
 
 fn initGpio() void {
@@ -205,6 +212,12 @@ fn initGpio() void {
     disableOutput();
     ENABLE_PORT.init(ENABLE_PIN_MASK, gpio.GpioModeOutputSlowSpeed | gpio.GpioCnfOutputOpenDrain);
     RGB_LED_PORT.init(RGB_LED_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
+    //lcd
+    LCD_CS_PORT.set(LCD_CS_PIN_MASK);
+    LCD_CS_PORT.init(LCD_CS_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
+    LCD_RESET_PORT.set(LCD_RESET_PIN_MASK);
+    LCD_RESET_PORT.init(LCD_RESET_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
+    LCD_DC_PORT.init(LCD_DC_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
     // analog pins
     DAC1_OUT_PORT.init(DAC1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
     OPA1_CH1P_PORT.init(OPA1_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
@@ -251,7 +264,7 @@ export fn SystemInit() callconv(.c) void {
     system_timer.delayInit();
     initGpio();
     initPeriodicTimer();
-    initI2c();
+    initSpi();
     initAdc();
     initOpa();
     initDac();
@@ -318,23 +331,6 @@ pub inline fn disableOutput() void {
 
 pub inline fn enableOutput() void {
     ENABLE_PORT.clear(ENABLE_PIN_MASK);
-}
-
-pub fn lcdWrite(command: u8, data: []const u8) bool {
-    I2C_INSTANCE.writeCommand(lcd.SSD1315_I2C_ADDRESS, command, data, I2C_TIMEOUT) catch {
-        return false;
-    };
-    return true;
-}
-
-pub fn i2cScan(channel: usize, address: u10) [2]u8 {
-    if (channel != 0)
-        return [2]u8{'e', 'c'};
-    I2C_INSTANCE.scan(address, I2C_TIMEOUT) catch |err| {
-        const e: []const u8 = @errorName(err);
-        return [2]u8{e[0], e[1]};
-    };
-    return [2]u8{0,0};
 }
 
 pub fn ws2812Set(channel: usize, colors: []ws2812.Ws2812Rgb) bool {
@@ -410,6 +406,43 @@ pub fn getKeyboardStatus() KeyboardStatus {
     if ((status & KEY3_PIN_MASK) == 0) return .k3;
     if ((status & KEY4_PIN_MASK) == 0) return .k4;
     return .none;
+}
+
+pub fn lcdWriter(data: []const u8) void {
+    spi.spi2.sendPoll8(data);
+    spi.spi2.waitForTransferComplete();
+}
+
+pub fn lcdResetSet(state: bool) void {
+    if (state) {
+        LCD_RESET_PORT.set(LCD_RESET_PIN_MASK);
+    } else {
+        LCD_RESET_PORT.clear(LCD_RESET_PIN_MASK);
+    }
+}
+
+pub fn lcdDcSet(state: bool) void {
+    if (state) {
+        LCD_DC_PORT.set(LCD_DC_PIN_MASK);
+    } else {
+        LCD_DC_PORT.clear(LCD_DC_PIN_MASK);
+    }
+}
+
+pub fn lcdCsSet(state: bool) void {
+    if (state) {
+        LCD_CS_PORT.set(LCD_CS_PIN_MASK);
+    } else {
+        LCD_CS_PORT.clear(LCD_CS_PIN_MASK);
+    }
+}
+
+pub fn spiSendReceive(channel: usize, wdata: []const u8, rdata: []u8) bool {
+    _ = channel;
+    lcdCsSet(false);
+    SPI_INSTANCE.sendReceivePoll8(wdata, rdata);
+    lcdCsSet(true);
+    return true;
 }
 
 inline fn setRGBLedDoutLow() void {

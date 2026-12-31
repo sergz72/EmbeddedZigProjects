@@ -3,33 +3,37 @@ const lcd = @import("lcd");
 const system_timer = @import("system_timer");
 const hal = @import("hal");
 const display = @import("display");
-const font12 = @import("font12");
+const font20 = @import("font20");
+const spi_lcd = @import("spi_lcd");
 
 const MAX_SELECTED_DIGIT = 6;
 const SETUP_TIMEOUT = 30;
 
-const main_font = font12.courierNew12ptFontInfo;
+const main_font = font20.jbMonoBold20FontInfo;
 
-const lcd_init = lcd.LcdInit {
-    .width = 128,
-    .height = 64,
-    .delayms = system_timer.delayms,
-    .external_vcc = false,
-    .init_off = false,
-    .lcd_type = .SSD1315,
-    .orientation = .landscape,
-    .write = hal.lcdWrite,
-    .comscan_command = lcd.SSD1315_COMSCANDEC,
-    .segremap_command = lcd.SSD1315_SEGREMAPDEC
-};
+const SET_COLOR = spi_lcd.WHITE_COLOR;
+const FACT_COLOR = spi_lcd.GREEN_COLOR;
+const SELECTED_COLOR = spi_lcd.YELLOW_COLOR;
 
-var lcd_instance = lcd.LcdSSD1315 {
-    .init_data = &lcd_init
+var lcd_instance = lcd.LcdST7789 {
+    .spi_lcd = .{
+        .interface = .{
+            .writer = hal.lcdWriter,
+            .dc_set = hal.lcdDcSet,
+            .cs_set = hal.lcdCsSet,
+            .set_window = lcd.LcdST7789.setWindow
+        },
+        .width = 64,
+        .height = 64,
+        .ctx = undefined
+    },
+    .reset_set = hal.lcdResetSet,
+    .delayms = system_timer.delayms
 };
 
 var disp = display.Display {
-    .draw_char = display_draw_char,
-    .rect_fill = display_rect_fill,
+    .draw_char = displayDrawChar,
+    .rect_fill = displayRectFill,
     .width = 10
 };
 
@@ -42,11 +46,11 @@ var prev_selected_digit: usize = undefined;
 var selected_digit: usize = undefined;
 var setup_timeout: usize = undefined;
 
-fn display_draw_char(x: u16, y: u16, c: u8, inverted: bool) void {
-    lcd_instance.canvas.drawChar(x, y, c, &main_font, inverted);
+fn displayDrawChar(x: u16, y: u16, c: u8, text_color: u16, bk_color: u16) void {
+    lcd_instance.spi_lcd.drawChar(@truncate(x), @truncate(y), c, &main_font, text_color, bk_color);
 }
 
-fn display_rect_fill(x: u16, y: u16, width: u16, height: u16, color: bool) void {
+fn displayRectFill(x: u16, y: u16, width: u16, height: u16, color: u16) void {
     _ = x;
     _ = y;
     _ = width;
@@ -57,73 +61,91 @@ fn display_rect_fill(x: u16, y: u16, width: u16, height: u16, color: bool) void 
 
 fn showOnOff() void {
     if (output_enabled) {
-        disp.setChar(6, 3, 'N', false);
-        disp.setChar(7, 3, ' ', false);
+        disp.setChar(6, 3, 'N');
+        disp.setChar(7, 3, ' ');
     } else {
-        disp.setChar(6, 3, 'F', false);
-        disp.setChar(7, 3, 'F', false);
+        disp.setChar(6, 3, 'F');
+        disp.setChar(7, 3, 'F');
     }
 }
 
+fn getColor(selected: usize) u16 {
+    return if (selected_digit == selected) SELECTED_COLOR else SET_COLOR;
+}
+
 fn showVSet() void {
-    disp.setChar(3, 1, '0' + @as(u8, @truncate((hal.settings.vset / 10) % 10)), selected_digit == 1);
-    disp.setChar(2, 1, '0' + @as(u8, @truncate((hal.settings.vset / 100) % 10)), selected_digit == 2);
-    disp.setChar(0, 1, '0' + @as(u8, @truncate((hal.settings.vset / 1000) % 10)), selected_digit == 3);
+    disp.setCharWithColor(3, 1, '0' + @as(u8, @truncate((hal.settings.vset / 10) % 10)), getColor(1));
+    disp.setCharWithColor(2, 1, '0' + @as(u8, @truncate((hal.settings.vset / 100) % 10)), getColor(2));
+    disp.setCharWithColor(0, 1, '0' + @as(u8, @truncate((hal.settings.vset / 1000) % 10)), getColor(3));
 }
 
 fn showISet() void {
-    disp.setChar(2, 2, '0' + @as(u8, @truncate((hal.settings.iset / 10) % 10)), selected_digit == 4);
-    disp.setChar(1, 2, '0' + @as(u8, @truncate((hal.settings.iset / 100) % 10)), selected_digit == 5);
-    disp.setChar(0, 2, '0' + @as(u8, @truncate((hal.settings.iset / 1000) % 10)), selected_digit == 6);
+    disp.setCharWithColor(2, 2, '0' + @as(u8, @truncate((hal.settings.iset / 10) % 10)), getColor(4));
+    disp.setCharWithColor(1, 2, '0' + @as(u8, @truncate((hal.settings.iset / 100) % 10)), getColor(5));
+    disp.setCharWithColor(0, 2, '0' + @as(u8, @truncate((hal.settings.iset / 1000) % 10)), getColor(6));
 }
 
 fn showVFact() void {
     const v = hal.getV();
     if (v > 9999) {
-        disp.setChar(9, 1, 'r', false);
-        disp.setChar(8, 1, 'r', false);
-        disp.setChar(7, 1, 'E', false);
-        disp.setChar(5, 1, 'E', false);
+        disp.setChar(9, 1, 'r');
+        disp.setChar(8, 1, 'r');
+        disp.setChar(7, 1, 'E');
+        disp.setChar(5, 1, 'E');
     } else {
-        disp.setChar(9, 1, '0' + @as(u8, @truncate(v % 10)), false);
-        disp.setChar(8, 1, '0' + @as(u8, @truncate((v / 10) % 10)), false);
-        disp.setChar(7, 1, '0' + @as(u8, @truncate((v / 100) % 10)), false);
-        disp.setChar(5, 1, '0' + @as(u8, @truncate(v / 1000)), false);
+        disp.setChar(9, 1, '0' + @as(u8, @truncate(v % 10)));
+        disp.setChar(8, 1, '0' + @as(u8, @truncate((v / 10) % 10)));
+        disp.setChar(7, 1, '0' + @as(u8, @truncate((v / 100) % 10)));
+        disp.setChar(5, 1, '0' + @as(u8, @truncate(v / 1000)));
     }
 }
 
 fn showIFact() void {
     const i = hal.getI();
     if (i > 9999) {
-        disp.setChar(9, 2, 'r', false);
-        disp.setChar(7, 2, 'r', false);
-        disp.setChar(6, 2, 'E', false);
-        disp.setChar(5, 2, 'E', false);
+        disp.setChar(9, 2, 'r');
+        disp.setChar(7, 2, 'r');
+        disp.setChar(6, 2, 'E');
+        disp.setChar(5, 2, 'E');
     } else {
-        disp.setChar(9, 2, '0' + @as(u8, @truncate(i % 10)), false);
-        disp.setChar(7, 2, '0' + @as(u8, @truncate((i / 10) % 10)), false);
-        disp.setChar(6, 2, '0' + @as(u8, @truncate((i / 100) % 10)), false);
-        disp.setChar(5, 2, '0' + @as(u8, @truncate(i / 1000)), false);
+        disp.setChar(9, 2, '0' + @as(u8, @truncate(i % 10)));
+        disp.setChar(7, 2, '0' + @as(u8, @truncate((i / 10) % 10)));
+        disp.setChar(6, 2, '0' + @as(u8, @truncate((i / 100) % 10)));
+        disp.setChar(5, 2, '0' + @as(u8, @truncate(i / 1000)));
     }
 }
 
-pub fn init(allocator: std.mem.Allocator) lcd.LcdError!void {
-    try lcd_instance.init(allocator);
-    try disp.init(allocator, 4, 13, 16, 0);
-    disp.setChar(0, 0, 'S', false);
-    disp.setChar(1, 0, 'E', false);
-    disp.setChar(2, 0, 'T', false);
-    disp.setChar(5, 0, 'F', false);
-    disp.setChar(6, 0, 'A', false);
-    disp.setChar(7, 0, 'C', false);
-    disp.setChar(8, 0, 'T', false);
-    disp.setChar(1, 1, '.', false);
-    disp.setChar(4, 1, 'V', false);
-    disp.setChar(6, 1, '.', false);
-    disp.setChar(3, 2, 'm', false);
-    disp.setChar(4, 2, 'A', false);
-    disp.setChar(8, 2, '.', false);
-    disp.setChar(5, 3, 'O', false);
+pub fn init(allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    lcd_instance.init(lcd.ST7789_MADCTL_MX | lcd.ST7789_MADCTL_MV);
+    try disp.init(allocator, 4, main_font.character_width + main_font.character_spacing, main_font.character_height, 0);
+    for (0..4) |row| {
+        disp.initChar(0, row, SET_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(1, row, SET_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(2, row, SET_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(3, row, SET_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(4, row, spi_lcd.WHITE_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(5, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(6, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(7, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(8, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
+        disp.initChar(9, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
+    }
+    disp.initChar(3, 1, spi_lcd.WHITE_COLOR, spi_lcd.BLACK_COLOR);
+
+    disp.setChar(0, 0, 'S');
+    disp.setChar(1, 0, 'E');
+    disp.setChar(2, 0, 'T');
+    disp.setChar(5, 0, 'F');
+    disp.setChar(6, 0, 'A');
+    disp.setChar(7, 0, 'C');
+    disp.setChar(8, 0, 'T');
+    disp.setChar(1, 1, '.');
+    disp.setChar(4, 1, 'V');
+    disp.setChar(6, 1, '.');
+    disp.setChar(3, 2, 'm');
+    disp.setChar(4, 2, 'A');
+    disp.setChar(8, 2, '.');
+    disp.setChar(5, 3, 'O');
     event_counter = 0;
     output_enabled = false;
     wait_key_release = false;
@@ -259,12 +281,11 @@ pub fn checkOverload() void {
     }
 }
 
-pub fn processTimerEvent() lcd.LcdError!void {
+pub fn processTimerEvent() void {
     checkOverload();
     if (processKeyboardEvent() or checkTimeouts() or event_counter == 4) {
         event_counter = 0;
         update();
-        try lcd_instance.update();
     } else {
         event_counter += 1;
     }
