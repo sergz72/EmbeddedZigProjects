@@ -27,20 +27,14 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize
     });
 
-    const hal = b.addModule("hal", .{
-        .root_source_file = b.path("src/hal.zig"),
-        .target = target,
-        .optimize = optimize
-    });
-
     const font = b.addModule("font", .{
         .root_source_file = b.path("../../Embedded/common_lib/display/font.zig"),
         .target = target,
         .optimize = optimize
     });
 
-    const font12 = b.addModule("font12", .{
-        .root_source_file = b.path("../../Embedded/common_lib/display/fonts/font12.zig"),
+    const font20 = b.addModule("font20", .{
+        .root_source_file = b.path("../../Embedded/common_lib/display/fonts/jbMonoBold20.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -48,8 +42,8 @@ pub fn build(b: *std.Build) void {
         }
     });
 
-    const lcd_bw = b.addModule("lcd_bw", .{
-        .root_source_file = b.path("../../Embedded/common_lib/display/lcd_bw.zig"),
+    const spi_lcd = b.addModule("spi_lcd", .{
+        .root_source_file = b.path("../../Embedded/common_lib/display/spi_lcd.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -58,16 +52,26 @@ pub fn build(b: *std.Build) void {
     });
 
     const lcd = b.addModule("lcd", .{
-        .root_source_file = b.path("../../Embedded/common_lib/display/lcd_ssd1315.zig"),
+        .root_source_file = b.path("../../Embedded/common_lib/display/lcd_st7789.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
-            .{ .name = "lcd_bw", .module = lcd_bw },
+            .{ .name = "spi_lcd", .module = spi_lcd },
+            .{ .name = "system_timer", .module = system_timer },
+        }
+    });
+
+    const hal = b.addModule("hal", .{
+        .root_source_file = b.path("src/hal.zig"),
+        .target = target,
+        .optimize = optimize,
+        .imports = &.{
+            .{ .name = "lcd", .module = lcd },
         }
     });
 
     const display = b.addModule("display", .{
-        .root_source_file = b.path("../../Embedded/common_lib/display/display_bw.zig"),
+        .root_source_file = b.path("../../Embedded/common_lib/display/display.zig"),
         .target = target,
         .optimize = optimize
     });
@@ -78,10 +82,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "lcd", .module = lcd },
-            .{ .name = "font12", .module = font12 },
+            .{ .name = "font20", .module = font20 },
             .{ .name = "hal", .module = hal },
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "display", .module = display },
+            .{ .name = "spi_lcd", .module = spi_lcd },
         }
     });
 

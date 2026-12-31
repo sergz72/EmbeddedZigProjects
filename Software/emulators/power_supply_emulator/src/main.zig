@@ -20,11 +20,16 @@ fn drawCb (area: [*c]gtk.GtkDrawingArea,
     _ = data;
     gtk.cairo_set_source_rgb (cr, 0, 0, 0);
     gtk.cairo_paint (cr);
-    gtk.cairo_set_source_rgb (cr, 1, 1, 1);
     for (0..hal.LCD_HEIGHT) |y| {
         for (0..hal.LCD_WIDTH) |x| {
-            if (hal.getLcdBufferBit(x, y))
-                gtk.cairo_rectangle (cr, @floatFromInt(x * ZOOM + ZOOM/2), @floatFromInt(y * ZOOM + ZOOM/2), ZOOM, ZOOM);
+            const color = hal.getLcdBufferColor(x, y);
+            const r = (color >> 3) & 0x1F;
+            const g = ((color & 7) << 3) | (color >> 13);
+            const b = (color >> 8) & 0x1F;
+            //std.debug.print("Color: {}, r: {}, g: {}, b: {}\n", .{color, r, g, b});
+            gtk.cairo_set_source_rgb (cr, @as(f64, @floatFromInt(r)) / 31.0, @as(f64, @floatFromInt(g)) / 63.0, @as(f64, @floatFromInt(b)) / 31.0);
+            gtk.cairo_rectangle (cr, @floatFromInt(x * ZOOM + ZOOM/2), @floatFromInt(y * ZOOM + ZOOM/2), ZOOM, ZOOM);
+            gtk.cairo_fill(cr);
         }
     }
     gtk.cairo_fill(cr);
@@ -47,7 +52,7 @@ fn drawLedsCb (area: [*c]gtk.GtkDrawingArea,
 }
 
 fn timeHandler(widget: *gtk.GtkWidget) callconv(.c) gtk.gboolean {
-    ui.processTimerEvent() catch { @panic("processTimerEvent failed"); };
+    ui.processTimerEvent();
     gtk.gtk_widget_queue_draw(widget);
     gtk.gtk_widget_queue_draw(led_area);
     return 1;

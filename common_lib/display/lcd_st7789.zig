@@ -31,9 +31,9 @@ const ST7789_INVON   = 0x21; // display inversion on
 const ST7789_GAMSET  = 0x26; // gamma set
 const ST7789_DISPOFF = 0x28; // display off
 const ST7789_DISPON  = 0x29; // display on
-const ST7789_CASET   = 0x2A; // column address set
-const ST7789_RASET   = 0x2B; // row address set
-const ST7789_RAMWR   = 0x2C; // memory write
+pub const ST7789_CASET   = 0x2A; // column address set
+pub const ST7789_RASET   = 0x2B; // row address set
+pub const ST7789_RAMWR   = 0x2C; // memory write
 const ST7789_RAMRD   = 0x2E; // memory read
 
 const ST7789_PTLAR   = 0x30; // partial area
@@ -111,8 +111,8 @@ const ST7789_PROMACT = 0xFE; // Program Action
 
 const ST7789_COLMOD_16_BPP = 0x55 ; // 01010101 - 65K of RGB interface, 16-bit/pixel
 
-const ST7789_XOFFSET = 40;
-const ST7789_YOFFSET = 53;
+pub const ST7789_XOFFSET = 40;
+pub const ST7789_YOFFSET = 53;
 
 pub const LcdST7789 = struct {
     spi_lcd: spi_lcd.SpiLcd,

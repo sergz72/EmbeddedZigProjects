@@ -23,8 +23,8 @@ var lcd_instance = lcd.LcdST7789 {
             .cs_set = hal.lcdCsSet,
             .set_window = lcd.LcdST7789.setWindow
         },
-        .width = 64,
-        .height = 64,
+        .width = 240,
+        .height = 135,
         .ctx = undefined
     },
     .reset_set = hal.lcdResetSet,
@@ -116,6 +116,7 @@ fn showIFact() void {
 }
 
 pub fn init(allocator: std.mem.Allocator) error{OutOfMemory}!void {
+    lcd_instance.spi_lcd.ctx = &lcd_instance;
     lcd_instance.init(lcd.ST7789_MADCTL_MX | lcd.ST7789_MADCTL_MV);
     try disp.init(allocator, 4, main_font.character_width + main_font.character_spacing, main_font.character_height, 0);
     for (0..4) |row| {
