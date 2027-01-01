@@ -132,10 +132,12 @@ pub const LcdST7789 = struct {
         var data: [1]u8 = .{ST7789_COLMOD_16_BPP};
         self.reset();
         //Sleep exit
+        self.spi_lcd.interface.cs_set(false);
         self.spi_lcd.sendCommand(ST7789_SLPOUT);
         self.spi_lcd.interface.cs_set(true);
         self.delayms(5);
         // Set Interface Pixel Format - 16-bit/pixel
+        self.spi_lcd.interface.cs_set(false);
         self.spi_lcd.sendCommand(ST7789_INVON);
 
         self.spi_lcd.sendCommand(ST7789_COLMOD);

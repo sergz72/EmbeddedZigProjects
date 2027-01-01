@@ -409,8 +409,8 @@ pub fn getKeyboardStatus() KeyboardStatus {
 }
 
 pub fn lcdWriter(data: []const u8) void {
-    spi.spi2.sendPoll8(data);
-    spi.spi2.waitForTransferComplete();
+    SPI_INSTANCE.sendPoll8(data);
+    SPI_INSTANCE.waitForTransferComplete();
 }
 
 pub fn lcdResetSet(state: bool) void {
