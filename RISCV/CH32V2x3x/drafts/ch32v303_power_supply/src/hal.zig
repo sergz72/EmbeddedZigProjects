@@ -80,45 +80,32 @@ const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
 const KEY_PORT = gpio.gpiob;
 //-----------------------------------------------
-// current op amp
-//also ADC_IN8
-const OPA1_CH1P_PIN = 0;
-const OPA1_CH1P_PIN_MASK = 1 << OPA1_CH1P_PIN;
-const OPA1_CH1P_PORT = gpio.gpiob;
+//adc_in1
+const VDIV_PIN = 1;
+const VDIV_PIN_MASK = 1 << VDIV_PIN;
+const VDIV_PORT = gpio.gpioa;
 //-----------------------------------------------
-//also ADC_IN6
-const OPA1_CH1N_PIN = 6;
-const OPA1_CH1N_PIN_MASK = 1 << OPA1_CH1N_PIN;
-const OPA1_CH1N_PORT = gpio.gpioa;
+//adc_in9
+const I_PIN = 1;
+const I_PIN_MASK = 1 << I_PIN;
+const I_PORT = gpio.gpiob;
 //-----------------------------------------------
-//also ADC_IN3
-const OPA1_OUT_PIN = 3;
-const OPA1_OUT_PIN_MASK = 1 << OPA1_OUT_PIN;
-const OPA1_OUT_PORT = gpio.gpioa;
+//current dac
+const DAC2_OUT_PIN = 5;
+const DAC2_OUT_PIN_MASK = 1 << DAC2_OUT_PIN;
+const DAC2_OUT_PORT = gpio.gpioa;
 //-----------------------------------------------
-//voltage op amp
-//also ADC_IN7
-const OPA2_CH1P_PIN = 7;
-const OPA2_CH1P_PIN_MASK = 1 << OPA2_CH1P_PIN;
-const OPA2_CH1P_PORT = gpio.gpioa;
-//-----------------------------------------------
-//also DAC2_OUT, ADC_IN5
-const OPA2_CH1N_PIN = 5;
-const OPA2_CH1N_PIN_MASK = 1 << OPA2_CH1N_PIN;
-const OPA2_CH1N_PORT = gpio.gpioa;
-//-----------------------------------------------
-//also ADC_IN2
-const OPA2_OUT_PIN = 2;
-const OPA2_OUT_PIN_MASK = 1 << OPA2_OUT_PIN;
-const OPA2_OUT_PORT = gpio.gpioa;
-//-----------------------------------------------
-//also ADC_IN4
+//voltage dac
 const DAC1_OUT_PIN = 4;
 const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
 const DAC1_OUT_PORT = gpio.gpioa;
 //-----------------------------------------------
-const VDIV_CHANNEL = 7;
-const I_CHANNEL = 8;
+const I_OPAMP_OUT_PIN = 2;
+const I_OPAMP_OUT_PIN_MASK = 1 << I_OPAMP_OUT_PIN;
+const I_OPAMP_OUT_PORT = gpio.gpioa;
+//-----------------------------------------------
+const VDIV_CHANNEL = 1;
+const I_CHANNEL = 9;
 
 //-----------------------------------------------
 const RGB_LED_PIN = 9;
@@ -222,24 +209,17 @@ fn initGpio() void {
     LCD_DC_PORT.init(LCD_DC_PIN_MASK, gpio.GpioModeOutputFastSpeed | gpio.GpioCnfOutputPushPull);
     // analog pins
     DAC1_OUT_PORT.init(DAC1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
-    OPA1_CH1P_PORT.init(OPA1_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
-    OPA1_CH1N_PORT.init(OPA1_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
-    OPA1_OUT_PORT.init(OPA1_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputFloating);
-    OPA2_CH1P_PORT.init(OPA2_CH1P_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
-    OPA2_CH1N_PORT.init(OPA2_CH1N_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
-    OPA2_OUT_PORT.init(OPA2_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputFloating);
+    DAC2_OUT_PORT.init(DAC2_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    VDIV_PORT.init(VDIV_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    I_PORT.init(I_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputAnalog);
+    I_OPAMP_OUT_PORT.init(I_OPAMP_OUT_PIN_MASK, gpio.GpioModeInput | gpio.GpioCnfInputFloating);
 }
 
 fn initAdc() void {
     rcc.rcc.cfgr0.adcpre = .div8; // 6 MHz ADC clock
     adc.adc1.enable();
-}
-
-inline fn initOpa() void {
-    opa.opa.cr = opa.OpaCr{
-        .ch1 = opa.OpaChannel{.en = true, .psel = true, .nsel = true},
-        .ch2 = opa.OpaChannel{.en = true, .psel = true, .nsel = true}
-    };
+    adc.adc1.channelSetup(VDIV_CHANNEL, .cycles239_5);
+    adc.adc1.channelSetup(I_CHANNEL, .cycles239_5);
 }
 
 inline fn initDac() void {
@@ -268,7 +248,6 @@ export fn SystemInit() callconv(.c) void {
     initPeriodicTimer();
     initSpi();
     initAdc();
-    initOpa();
     initDac();
     initDma();
     initDmaTimer();
@@ -291,11 +270,7 @@ pub inline fn stopRGBLedTimer() void {
 }
 
 pub fn getIOpaOutValue() bool {
-    return OPA1_OUT_PORT.in() & OPA1_OUT_PIN_MASK != 0;
-}
-
-pub fn getVOpaOutValue() bool {
-    return OPA2_OUT_PORT.in() & OPA2_OUT_PIN_MASK != 0;
+    return I_OPAMP_OUT_PORT.in() & I_OPAMP_OUT_PIN_MASK != 0;
 }
 
 pub fn ledToggle() void {
@@ -361,8 +336,8 @@ pub fn getI() usize {
 }
 
 pub fn setIV() void {
-    dac.dac.ch2.setValueMv(@truncate(settings.vset * settings.vdiv_divider / settings.vdiv_multipler));
-    dac.dac.ch1.setValueMv(@truncate(settings.iset));
+    dac.dac.ch1.setValueMv(@truncate(settings.vset * settings.vdiv_divider / settings.vdiv_multipler));
+    dac.dac.ch2.setValueMv(@truncate(settings.iset));
 }
 
 pub fn saveSettings() void {
