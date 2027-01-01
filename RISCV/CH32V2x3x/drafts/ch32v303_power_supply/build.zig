@@ -203,8 +203,8 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize
     });
 
-    const font20 = b.addModule("font20", .{
-        .root_source_file = b.path("../../../common_lib/display/fonts/jbMonoBold20.zig"),
+    const font23 = b.addModule("font23", .{
+        .root_source_file = b.path("../../../common_lib/display/fonts/jbMonoBold23.zig"),
         .target = target,
         .optimize = optimize,
         .imports = &.{
@@ -275,7 +275,7 @@ pub fn build(b: *std.Build) !void {
         .optimize = optimize,
         .imports = &.{
             .{ .name = "lcd", .module = lcd },
-            .{ .name = "font20", .module = font20 },
+            .{ .name = "font23", .module = font23 },
             .{ .name = "hal", .module = hal },
             .{ .name = "system_timer", .module = system_timer },
             .{ .name = "display", .module = display },

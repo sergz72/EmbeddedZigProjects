@@ -3,15 +3,15 @@ const lcd = @import("lcd");
 const system_timer = @import("system_timer");
 const hal = @import("hal");
 const display = @import("display");
-const font20 = @import("font20");
+const font23 = @import("font23");
 const spi_lcd = @import("spi_lcd");
 
 const MAX_SELECTED_DIGIT = 6;
 const SETUP_TIMEOUT = 30;
 
-const main_font = font20.jbMonoBold20FontInfo;
+const main_font = font23.jbMonoBold23FontInfo;
 
-const SET_COLOR = spi_lcd.WHITE_COLOR;
+const SET_COLOR = spi_lcd.BLUE_COLOR;
 const FACT_COLOR = spi_lcd.GREEN_COLOR;
 const SELECTED_COLOR = spi_lcd.YELLOW_COLOR;
 
@@ -131,7 +131,7 @@ pub fn init(allocator: std.mem.Allocator) error{OutOfMemory}!void {
         disp.initChar(8, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
         disp.initChar(9, row, FACT_COLOR, spi_lcd.BLACK_COLOR);
     }
-    disp.initChar(3, 1, spi_lcd.WHITE_COLOR, spi_lcd.BLACK_COLOR);
+    disp.initChar(3, 2, spi_lcd.WHITE_COLOR, spi_lcd.BLACK_COLOR);
 
     disp.setChar(0, 0, 'S');
     disp.setChar(1, 0, 'E');
