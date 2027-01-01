@@ -80,6 +80,7 @@ const KEY4_PIN = 8;
 const KEY4_PIN_MASK = 1 << KEY4_PIN;
 const KEY_PORT = gpio.gpiob;
 //-----------------------------------------------
+// current op amp
 //also ADC_IN8
 const OPA1_CH1P_PIN = 0;
 const OPA1_CH1P_PIN_MASK = 1 << OPA1_CH1P_PIN;
@@ -91,10 +92,11 @@ const OPA1_CH1N_PIN_MASK = 1 << OPA1_CH1N_PIN;
 const OPA1_CH1N_PORT = gpio.gpioa;
 //-----------------------------------------------
 //also ADC_IN3
-const OPA1_OUT_PIN = 6;
+const OPA1_OUT_PIN = 3;
 const OPA1_OUT_PIN_MASK = 1 << OPA1_OUT_PIN;
 const OPA1_OUT_PORT = gpio.gpioa;
 //-----------------------------------------------
+//voltage op amp
 //also ADC_IN7
 const OPA2_CH1P_PIN = 7;
 const OPA2_CH1P_PIN_MASK = 1 << OPA2_CH1P_PIN;
@@ -115,8 +117,8 @@ const DAC1_OUT_PIN = 4;
 const DAC1_OUT_PIN_MASK = 1 << DAC1_OUT_PIN;
 const DAC1_OUT_PORT = gpio.gpioa;
 //-----------------------------------------------
-const VDIV_CHANNEL = 8;
-const I_CHANNEL = 7;
+const VDIV_CHANNEL = 7;
+const I_CHANNEL = 8;
 
 //-----------------------------------------------
 const RGB_LED_PIN = 9;
@@ -289,11 +291,11 @@ pub inline fn stopRGBLedTimer() void {
 }
 
 pub fn getIOpaOutValue() bool {
-    return OPA2_OUT_PORT.in() & OPA2_OUT_PIN_MASK != 0;
+    return OPA1_OUT_PORT.in() & OPA1_OUT_PIN_MASK != 0;
 }
 
 pub fn getVOpaOutValue() bool {
-    return OPA1_OUT_PORT.in() & OPA1_OUT_PIN_MASK != 0;
+    return OPA2_OUT_PORT.in() & OPA2_OUT_PIN_MASK != 0;
 }
 
 pub fn ledToggle() void {
@@ -359,8 +361,8 @@ pub fn getI() usize {
 }
 
 pub fn setIV() void {
-    dac.dac.ch1.setValueMv(@truncate(settings.vset * settings.vdiv_divider / settings.vdiv_multipler));
-    dac.dac.ch2.setValueMv(@truncate(settings.iset));
+    dac.dac.ch2.setValueMv(@truncate(settings.vset * settings.vdiv_divider / settings.vdiv_multipler));
+    dac.dac.ch1.setValueMv(@truncate(settings.iset));
 }
 
 pub fn saveSettings() void {

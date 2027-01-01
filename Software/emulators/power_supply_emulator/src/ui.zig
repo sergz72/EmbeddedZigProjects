@@ -158,6 +158,7 @@ pub fn init(allocator: std.mem.Allocator) error{OutOfMemory}!void {
     showOnOff();
     showVSet();
     showISet();
+    hal.setIV();
 }
 
 fn update() void {
